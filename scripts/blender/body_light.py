@@ -42,38 +42,43 @@ def normals(me):
     for k in range(3): np.add.at(N[:, k], v, n.reshape(-1, 3)[:, k])
     return N / (np.linalg.norm(N, axis=1)[:, None] + 1e-9)
 
-def smooth(me, l, n=3):
-    """和法線相近的鄰點平均，去掉取樣雜訊"""
-    e = np.empty(len(me.edges) * 2, 'i'); me.edges.foreach_get('vertices', e); e = e.reshape(-1, 2); N = normals(me); e = e[(N[e[:, 0]] * N[e[:, 1]]).sum(1) > .94]
-    for _ in range(n):
-        s = l * 2; c = np.full(len(l), 2.)
-        for a, b in ((0, 1), (1, 0)): np.add.at(s, e[:, a], l[e[:, b]]); np.add.at(c, e[:, a], 1)
-        l = s / c
-    return l
+SAMPLES = None                    # 高、中、低三種模型共用同一組取樣點，只算一次
 
-def light(B, spp=192):
-    sc = B.sc; world(sc); keep = [o for m in B.items.values() for q in m.values() for o in q]; paint = [o for m in B.items.values() for o in m.get('paint_body', [])]
+def light(B, n=60000, spp=160):
+    """在烤漆表面均勻撒 n 個點算光，再用附近的點平均出每個頂點的值。
+    （直接算頂點會出現黑白條紋：頂點都擠在板縫和圓角，那裡的明暗會沿著長三角形拖到鈑金中間）"""
+    global SAMPLES
+    paint = [o for m in B.items.values() for o in m.get('paint_body', [])]
+    if SAMPLES is None: SAMPLES = sample(B, paint, n, spp)
+    P, N, R = SAMPLES; T = cKDTree(P); q = []
+    for o in paint:
+        me = o.data; v = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3); nv = normals(me); d, i = T.query(v, k=24)
+        w = np.exp(-(d / .022) ** 2) * np.clip((nv[:, None] * N[i]).sum(2), .02, 1) ** 4 + 1e-12; r = (R[i] * w).sum(1) / w.sum(1); q.append(r); r = np.clip(r / GAIN, .01, 1.)
+        a = me.color_attributes.new('Light', 'FLOAT_COLOR', 'POINT'); me.color_attributes.active_color = a; a.data.foreach_set('color', np.stack([r, r, r, np.ones_like(r)], 1).astype('f').ravel()); me.update()
+    q = np.concatenate(q); print('LIGHT', len(q), 'verts', np.percentile(q, [1, 10, 50, 90, 99]).round(2))
+
+def sample(B, paint, n, spp):
+    sc = B.sc; world(sc); keep = [o for m in B.items.values() for q in m.values() for o in q]
     # 空曠處：一顆球，每個方向收到多少光
     for o in keep: o.hide_render = True
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=5, radius=1, location=(0, 0, 50)); s = bpy.context.object; bpy.ops.object.shade_smooth(); s.data.materials.append(diffuse('ball', .5))
-    e = bake(sc, [s], 1024)[0]; d = np.array([v.normal[:] for v in s.data.vertices]); T = cKDTree(d); bpy.data.objects.remove(s)
+    e = bake(sc, [s], 1024)[0]; T = cKDTree(np.array([v.normal[:] for v in s.data.vertices])); bpy.data.objects.remove(s)
     for o in keep: o.hide_render = False
     # 地面、輪胎、底盤
     tmp = []; bpy.ops.mesh.primitive_plane_add(size=60); tmp.append(bpy.context.object); tmp[0].data.materials.append(diffuse('floor', FLOOR)); dk = diffuse('under', .03)
     for x, z in ((1.5, .77), (1.5, -.77), (-1.31, .79), (-1.31, -.79)): bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=.330, depth=.215, location=(x, -z, .330), rotation=(math.pi / 2, 0, 0)); tmp.append(bpy.context.object)
     bpy.ops.mesh.primitive_cube_add(size=1, location=(.1, 0, .21)); tmp.append(bpy.context.object); tmp[-1].scale = (3.9, 1.25, .08)
     for o in tmp[1:]: o.data.materials.append(dk)
-    # 合成一個物件一次烤完：分開烤的話每個物件都要重建一次場景
-    V, N, F, k = [], [], [], 0
+    # 依面積均勻撒點
+    A, U = [], []
     for o in paint:
-        n = len(o.data.vertices); v = np.empty(n * 3, 'f'); o.data.vertices.foreach_get('co', v); o.data.calc_loop_triangles(); t = np.empty(len(o.data.loop_triangles) * 3, 'i'); o.data.loop_triangles.foreach_get('vertices', t)
-        V.append(v.reshape(-1, 3)); N.append(normals(o.data)); F.append(t.reshape(-1, 3) + k); k += n
-    me = bpy.data.meshes.new('all'); me.from_pydata(np.vstack(V) + np.vstack(N) * LIFT, [], np.vstack(F).tolist()); me.normals_split_custom_set_from_vertices(np.vstack(N).tolist()); me.materials.append(paint[0].data.materials[0])
-    one = bpy.data.objects.new('all', me); sc.collection.objects.link(one); one.visible_diffuse = one.visible_glossy = one.visible_shadow = one.visible_transmission = False; L = bake(sc, [one], spp)[0]; L = np.split(L, np.cumsum([len(v) for v in V])[:-1]); tmp.append(one); q = []
-    for o in paint: o.data.color_attributes.new('Light', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = o.data.color_attributes['Light']
-    for o, l in zip(paint, L):
-        l = smooth(o.data, l)
-        g, i = T.query(normals(o.data), k=4); w = 1 / (g + 1e-4); r = l / ((e[i] * w).sum(1) / w.sum(1)); q.append(r); r = np.clip(r / GAIN, .01, 1.)
-        o.data.color_attributes['Light'].data.foreach_set('color', np.stack([r, r, r, np.ones_like(r)], 1).astype('f').ravel()); o.data.update()
+        me = o.data; me.calc_loop_triangles(); v = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3); t = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('vertices', t); t = t.reshape(-1, 3); A.append(v[t]); U.append(normals(me)[t])
+    A, U = np.vstack(A), np.vstack(U); ar = np.linalg.norm(np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]), axis=1); g = np.random.default_rng(3); k = g.choice(len(ar), n, p=ar / ar.sum()); b = g.dirichlet([1, 1, 1], n)[..., None]
+    P = (A[k] * b).sum(1); N = (U[k] * b).sum(1); N /= np.linalg.norm(N, axis=1)[:, None] + 1e-9
+    # 每個點放一片 1 mm 的小三角形，從表面往外抬一點，不會擋光
+    t = np.cross(N, np.where(np.abs(N[:, 2:]) > .9, [[1., 0, 0]], [[0, 0, 1.]])); t /= np.linalg.norm(t, axis=1)[:, None]; b = np.cross(N, t); c = P + N * LIFT; V = np.stack([c + t * .001, c - t * .0005 + b * .0009, c - t * .0005 - b * .0009], 1).reshape(-1, 3)
+    me = bpy.data.meshes.new('pts'); me.from_pydata(V, [], np.arange(3 * n).reshape(-1, 3).tolist()); me.materials.append(diffuse('pts', .8)); one = bpy.data.objects.new('pts', me); sc.collection.objects.link(one); tmp.append(one)
+    one.visible_diffuse = one.visible_glossy = one.visible_shadow = one.visible_transmission = False
+    L = bake(sc, [one], spp)[0].reshape(-1, 3).mean(1); g, i = T.query(N, k=4); w = 1 / (g + 1e-4)
     for o in tmp: bpy.data.objects.remove(o)
-    q = np.concatenate(q); print('LIGHT', len(q), 'verts', np.percentile(q, [1, 10, 50, 90, 99]).round(2))
+    return P, N, np.clip(L / ((e[i] * w).sum(1) / w.sum(1)), 0, 2.5)

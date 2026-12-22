@@ -135,7 +135,7 @@ export const M = {
   dark: () => mat(0x0c0d0f, { metalness: 0, roughness: 0.9 }),
   paint: () => {
     const p = PAINTS[paintKey]
-    const m = new THREE.MeshPhysicalMaterial({ color: p.color, metalness: p.metalness, roughness: p.roughness, clearcoat: 1, clearcoatRoughness: 0.03 })
+    const m = new THREE.MeshPhysicalMaterial({ color: p.color, metalness: p.metalness, roughness: p.roughness, clearcoat: 1, clearcoatRoughness: 0.07 })
     m.shadowSide = THREE.DoubleSide   // 車皮是一層薄殼：正反面都要擋光，不然車底會透光
     m.userData.paint = true
     return m
@@ -167,8 +167,8 @@ export const M = {
   tintGlass: () => new THREE.MeshPhysicalMaterial({ color: 0x07090b, metalness: 0, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02 }),
   /** 亮黑飾板（水箱罩、窗框、B 柱） */
   pianoBlack: () => new THREE.MeshPhysicalMaterial({ color: 0x08090a, metalness: 0, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
-  /** 透明燈殼：本身幾乎看不見，只留表面反光 */
-  lampLens: () => new THREE.MeshPhysicalMaterial({ color: 0xdfe6ec, metalness: 0, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.13, depthWrite: false }),
+  /** 透明燈殼：本身是黑的、用加法疊上去，所以只看得到表面反光，不會像蒙一層白霧 */
+  lampLens: () => new THREE.MeshPhysicalMaterial({ color: 0x000000, metalness: 0, roughness: 0.04, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
   orange: () => mat(0xd9731a, { metalness: 0, roughness: 0.5 }),
 }
 
