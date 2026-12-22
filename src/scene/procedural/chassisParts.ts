@@ -164,11 +164,11 @@ registerProcedural('wheel_v2', (d) => {
 /** 麥花臣支柱：阻尼筒 + 彈簧 + 上座，原點在下端（夾進轉向節的地方） */
 registerProcedural('front_strut_v1', (d) => {
   const g = grp()
-  g.add(mesh(cylY(d, 0.028, 0.34), M.darkSteel(), 0, 0.17, 0))          // 阻尼筒
-  g.add(mesh(cylY(d, 0.011, 0.2), M.machinedAl(), 0, 0.44, 0))           // 活塞桿
-  g.add(mesh(cylY(d, 0.085, 0.012), M.darkSteel(), 0, 0.3, 0))           // 下彈簧座
-  const sp = spring(d, 0.075, 0.26, 5, 0.012); sp.position.y = 0.43; g.add(sp)
-  g.add(mesh(cylY(d, 0.09, 0.02), M.rubber(), 0, 0.57, 0))               // 上座
+  g.add(mesh(cylY(d, 0.028, 0.28), M.darkSteel(), 0, 0.14, 0))          // 阻尼筒
+  g.add(mesh(cylY(d, 0.011, 0.18), M.machinedAl(), 0, 0.35, 0))           // 活塞桿
+  g.add(mesh(cylY(d, 0.085, 0.012), M.darkSteel(), 0, 0.21, 0))          // 下彈簧座
+  const sp = spring(d, 0.075, 0.21, 5, 0.012); sp.position.y = 0.325; g.add(sp)
+  g.add(mesh(cylY(d, 0.09, 0.02), M.rubber(), 0, 0.44, 0))               // 上座
   g.add(mesh(rbox(d, 0.06, 0.1, 0.05, 0.01), M.darkSteel(), 0, 0.03, 0)) // 夾持腳
   return g
 })
@@ -507,16 +507,4 @@ registerProcedural('cabin_filter_v1', (d) => {
   const n = d === 'low' ? 6 : 14
   for (let i = 0; i < n; i++) g.add(mesh(rbox(d, 0.012, 0.022, 0.38, 0.002), M.filter(), -0.11 + (0.22 * i) / (n - 1), 0.022, 0))
   return g
-})
-/** 雨刷：左右兩支刷臂 + 刷片（沿擋風玻璃底部擺） */
-registerProcedural('wipers_v1', (d) => {
-  const arm = (z: number, len: number, rot: number) => {
-    const a = grp('')
-    a.add(mesh(cylY(d, 0.018, 0.03), M.blackPlastic(), 0, 0.015, 0))
-    a.add(mesh(rbox(d, len, 0.012, 0.022, 0.004), M.blackPlastic(), len / 2, 0.03, 0))
-    a.add(mesh(rbox(d, len * 1.05, 0.016, 0.012, 0.003), M.rubber(), len / 2 + 0.02, 0.022, 0.03))
-    a.position.set(0, 0, z); a.rotation.y = rot
-    return a
-  }
-  return grp('', arm(0.55, 0.6, 2.9), arm(-0.05, 0.5, 2.95))
 })

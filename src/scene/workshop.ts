@@ -74,7 +74,7 @@ export function disposeWorkshop(scene: THREE.Scene) {
 export const workshopLayout = layout
 
 /**
- * 水泥地貼圖（程式產生，不用圖檔）。一張 = 地上 3 m × 3 m，邊緣是伸縮縫（深色細線）。
+ * 水泥地貼圖（程式產生，不用圖檔）。一張 = 地上 2.6 m × 2.6 m，四邊接得起來。
  *   R 通道 = 顏色明暗（大片斑駁 + 細小砂點 + 幾塊油漬）
  *   G 通道 = 粗糙度（油漬的地方比較亮滑）
  */
@@ -82,7 +82,7 @@ export function concreteData(N = 256): Uint8Array {
   let seed = 11
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 }
   // 低頻斑駁：幾個隨機的大圓疊起來
-  const blobs = Array.from({ length: 14 }, () => ({ x: rnd() * N, y: rnd() * N, r: N * (0.08 + rnd() * 0.25), a: (rnd() - 0.5) * 0.18 }))
+  const blobs = Array.from({ length: 14 }, () => ({ x: rnd() * N, y: rnd() * N, r: N * (0.08 + rnd() * 0.25), a: (rnd() - 0.5) * 0.09 }))
   const stains = Array.from({ length: 3 }, () => ({ x: N * (0.2 + rnd() * 0.6), y: N * (0.2 + rnd() * 0.6), r: N * (0.04 + rnd() * 0.07) }))
   const data = new Uint8Array(N * N * 4)
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -97,11 +97,8 @@ export function concreteData(N = 256): Uint8Array {
     let rough = 0.88 + (rnd() - 0.5) * 0.06
     for (const s of stains) {
       const d = Math.hypot(x - s.x, y - s.y) / s.r
-      if (d < 1) { const w = 1 - d * d; v -= 0.16 * w; rough -= 0.35 * w }
+      if (d < 1) { const w = 1 - d * d; v -= 0.05 * w; rough -= 0.18 * w }
     }
-    // 伸縮縫：貼圖邊緣約 1 cm 寬（3 m 的 0.3%）的淡深色線
-    const edge = Math.min(x, y, N - 1 - x, N - 1 - y) / N
-    if (edge < 0.003) v *= 0.7
     const i = (y * N + x) * 4
     data[i] = Math.max(0, Math.min(255, v * 255))
     data[i + 1] = Math.max(0, Math.min(255, rough * 255))
@@ -111,27 +108,44 @@ export function concreteData(N = 256): Uint8Array {
   return data
 }
 
-/** 水泥地材質：同一份資料做顏色與粗糙度貼圖（粗糙度讀 G 通道） */
-export function concreteMaterial(tiles: number): THREE.MeshStandardMaterial {
-  const N = 256
+/**
+ * 水泥地材質：同一份資料做顏色與粗糙度貼圖（粗糙度讀 G 通道）。
+ * radius = 圓形地面的半徑（公尺）；從 45% 開始慢慢變透明，和照片裡的地面接起來。
+ * 貼圖座標用世界座標（公尺），並疊兩種大小，遠看不會出現重複的花樣。
+ */
+export function concreteMaterial(radius: number): THREE.MeshStandardMaterial {
+  const N = 512
   const raw = concreteData(N)
   const col = new Uint8Array(N * N * 4)
   for (let i = 0; i < N * N; i++) {
     const v = raw[i * 4]
     // 水泥的顏色：微暖的灰
-    col[i * 4] = v * 0.98; col[i * 4 + 1] = v * 0.96; col[i * 4 + 2] = v * 0.92; col[i * 4 + 3] = 255
+    col[i * 4] = v * 0.98; col[i * 4 + 1] = v * 0.965; col[i * 4 + 2] = v * 0.93; col[i * 4 + 3] = 255
   }
   const mk = (d: Uint8Array, srgb: boolean) => {
     const tx = new THREE.DataTexture(d, N, N)
     tx.wrapS = tx.wrapT = THREE.RepeatWrapping
-    tx.repeat.set(tiles, tiles)
     tx.magFilter = THREE.LinearFilter
     tx.minFilter = THREE.LinearMipmapLinearFilter
     tx.generateMipmaps = true
-    tx.anisotropy = 4
+    tx.anisotropy = 8
     if (srgb) tx.colorSpace = THREE.SRGBColorSpace
     tx.needsUpdate = true
     return tx
   }
-  return new THREE.MeshStandardMaterial({ color: 0x8a8884, map: mk(col, true), roughnessMap: mk(raw, false), roughness: 1, metalness: 0 })
+  const m = new THREE.MeshStandardMaterial({ color: FLOOR_COLOR, map: mk(col, true), roughnessMap: mk(raw, false), roughness: 1, metalness: 0, transparent: true })
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uR = { value: radius }
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFloor;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFloor = (modelMatrix * vec4(position, 1.0)).xz;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFloor;\nuniform float uR;')
+      .replace('#include <map_fragment>', `
+        vec2 fa = vFloor / 2.6; vec2 fb = mat2(0.80, -0.60, 0.60, 0.80) * vFloor / 7.3 + 0.37;
+        vec3 ca = texture2D(map, fa).rgb, cb = texture2D(map, fb).rgb;
+        diffuseColor.rgb *= ca * (0.45 + 1.15 * cb.g / 0.36 * 0.5);
+        diffuseColor.a *= 1.0 - smoothstep(0.45, 1.0, length(vFloor) / uR);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * mix(texture2D(roughnessMap, fa).g, texture2D(roughnessMap, fb).g, 0.5);`)
+  }
+  return m
 }
+const FLOOR_COLOR = 0xb0aea8

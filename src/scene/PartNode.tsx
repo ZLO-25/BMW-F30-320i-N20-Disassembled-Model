@@ -138,14 +138,14 @@ export function PartNode({ part, graph, detail, shadows }: Props) {
   useEffect(() => { if (modelHolder.current) { applyHighlight(modelHolder.current, look); redraw() } }, [look.color, look.intensity]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (modelHolder.current) { applyVisibility(modelHolder.current, vis, ghostOpacityFor(isBody, stage), shellGhost); redraw(true) } }, [vis, isBody, shellGhost, stage, postfx])
   useEffect(() => () => { registry.delete(part.id) }, [registry, part.id])
-  useEffect(() => { if (modelHolder.current) { applyShadows(modelHolder.current, shadows && !isBody); redraw(true) } }, [shadows, isBody])
+  useEffect(() => { if (modelHolder.current) { applyShadows(modelHolder.current, shadows && (!isBody || vis === 'show')); redraw(true) } }, [shadows, isBody, vis])
 
   const onReady = (o: THREE.Object3D) => {
     modelHolder.current = o
     registry.set(part.id, o)
     applyHighlight(o, lookRef.current)
     applyVisibility(o, visRef.current, ghostOpacityFor(isBody, useAppStore.getState().stage), useAppStore.getState().anim !== null)
-    applyShadows(o, shadows && !isBody)
+    applyShadows(o, shadows && (!isBody || visRef.current === 'show'))
     redraw(true)   // GLB 是載入完才掛上來的，陰影圖也要補畫
   }
 

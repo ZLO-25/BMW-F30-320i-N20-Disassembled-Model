@@ -18,6 +18,7 @@ import bpy, bmesh, json, math, sys, os, glob
 import numpy as np
 from mathutils import Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'public', 'models')
 
@@ -76,6 +77,27 @@ MATS = {
     'tank_shell': ((.80, .72, .52), .42, 0), 'coolant_fluid': ((.03, .38, .46), .15, 0),
 }
 ALPHA = {'tank_shell': .8}
+
+# ───────────────────────── 對齊新車身（B2） ─────────────────────────
+# B1 的零件是照舊車殼（引擎蓋比較高、擋風玻璃下緣比較後面）寫的座標。B2 的車身由照片重算後，引擎蓋中央低 6–8 公分、
+# 兩側低 13 公分，玻璃下緣中央往前 24 公分。這裡把零件整批對過去：
+#     舊引擎蓋 ───────►  往下壓（y 0.62 以上照比例）
+#     舊玻璃下緣 ─────►  往前移（離水箱越遠移越多）
+#     舊葉子板內緣 ───►  往中間收
+WARP = {'body.inner_structure', 'body.radiator_support', 'body.bay_seal', 'body.cowl_panel', 'elec.engine_harness', 'eng.intake.airbox', 'eng.cooling.expansion_tank'}
+def warp(V):
+    """V：(n, 3) 整車座標 → 對齊新車身後的座標"""
+    import body_surface as S
+    x, y, z = V.T; a = np.abs(z)
+    glass = np.interp(a, [0, .15, .30, .44, .56, .68, .72], [1.045, 1.04, 1.0, .93, .86, .775, .772])
+    nx = x + np.maximum(glass - .805, 0) * np.clip((1.70 - x) / .90, 0, 1)
+    edge = np.interp(nx, S.hb[::-1, 0], S.hb[::-1, 2]) - .012
+    old = np.interp(x, [.8, 1.7, 1.9, 2.0, 2.1], [.862, .858, .845, .80, .74])
+    k = np.minimum(edge / old, 1); nz = z * (1 - (1 - k) * ss(.30, .72, a))
+    ceil0 = np.interp(x, [.8, .95, 1.1, 1.3, 1.5, 1.7, 1.9, 2.0, 2.1], [1.091, 1.065, 1.044, 1.021, .996, .967, .928, .898, .860]) - .050 * np.minimum(a / .85, 1) ** 3
+    ceil1 = S.HOOD(np.clip(nx, .87, 2.12), np.minimum(np.abs(nz), np.interp(np.clip(nx, .87, 2.12), S.hb[::-1, 0], S.hb[::-1, 2]) - .004))
+    r = np.minimum((ceil1 - .024 - .62) / (ceil0 - .010 - .62), 1)
+    return np.stack([nx, np.where(y > .62, .62 + (y - .62) * r, y), nz], 1)
 
 class Build:
     def __init__(self, detail):
@@ -223,8 +245,11 @@ class Build:
                 if len(obs) > 1: bpy.ops.object.join()
                 o = bpy.context.view_layer.objects.active; o.name = f'{pid}-{mn}'
                 from mathutils import Matrix
+                if pid in WARP:
+                    V = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get('co', V); V = V.reshape(-1, 3)
+                    V = warp(np.stack([V[:, 0], V[:, 2], -V[:, 1]], 1)); o.data.vertices.foreach_set('co', np.stack([V[:, 0], -V[:, 2], V[:, 1]], 1).ravel()); o.data.update()
                 o.data.transform(Matrix.Translation((-o0[0], o0[2], -o0[1]))); o.parent = e
-                if pid in ('eng.head.engine_cover',): o['shell'] = True      # 播放引擎動畫時自動半透明
+                if pid == 'eng.head.engine_cover' or pid.startswith('body.') and pid.count('.') == 1 and pid.split('.')[1] in ('shell', 'hood', 'front_bumper', 'rear_bumper', 'trunk_lid'): o['shell'] = True      # 播放引擎動畫時自動半透明
                 stat[pid] = stat.get(pid, 0) + sum(len(p.vertices) - 2 for p in o.data.polygons)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         bpy.ops.export_scene.gltf(filepath=path, export_yup=True, export_extras=True, export_texcoords=False, export_apply=False, export_animations=False)
@@ -235,7 +260,8 @@ class Build:
 def engine_cover(B):
     pid = 'eng.head.engine_cover'
     ph = [[1.138, .408], [1.009, .3], [.943, .178], [.918, -.015], [.948, -.202], [1.035, -.291], [1.351, -.266], [1.406, -.145], [1.484, -.092], [1.602, -.063], [1.619, .204], [1.511, .25], [1.504, .346], [1.357, .378]]
-    M = lambda x, z: (.90 + (x - .918) * .78, z * .94)          # 照片投影 → 模擬器引擎的位置
+    # 照片投影 → 模擬器引擎的位置：後緣讓出擋風玻璃下緣（B2），加油蓋缺口落在氣門室蓋右前角
+    M = lambda x, z: (1.095 + (min(x, 1.504) - .918) * .53 + max(x - 1.504, 0) * .85, z * .87)
     P0 = smooth([M(*p) for p in ph], .022)
     ph1 = [[1.10, .318], [.995, .215], [.95, -.02], [.975, -.17], [1.045, -.262], [1.318, -.245], [1.366, -.118], [1.45, -.066], [1.565, -.040], [1.578, .172], [1.52, .196], [1.33, .262]]
     P1 = smooth([M(*p) for p in ph1], .02)
@@ -243,7 +269,7 @@ def engine_cover(B):
     strip = (M(.985, .034), M(1.375, .034)); badge = M(1.475, .034)
     def fn(X, Z, D):
         d1 = sdf(P1, X, Z)
-        y = .872 + .012 * ss(0, .06, D) + .010 * (1 - ((X - 1.15) / .27) ** 2 - ((Z - .04) / .35) ** 2) * ss(0, .06, D)
+        y = .872 + .012 * ss(0, .06, D) + .010 * (1 - ((X - 1.30) / .20) ** 2 - ((Z - .04) / .32) ** 2) * ss(0, .06, D)
         y = y + .010 * ss(0, .005, d1) - .0022 * bump(d1 + .003, .0018)            # 上層平台與分模溝
         for a, b in slats:                                                         # 後左方四道導風刻紋
             d, t = seg(a, b, X, Z); w = .012 * np.sin(math.pi * np.clip(t * .92 + .04, 0, 1)) + 1e-5
@@ -261,7 +287,7 @@ def engine_cover(B):
     B.lathe(pid, 'machined', (badge[0], y, badge[1]), [(.0285, -.002), (.0318, -.001), (.0318, .002), (.0300, .0034), (.0282, .002)])
 
 def filler_cap(B):
-    pid = 'eng.head.oil_filler_cap'; x, z = 1.402, .282; y = .842
+    pid = 'eng.head.oil_filler_cap'; x, z = 1.440, .272; y = .842
     B.lathe(pid, 'plastic_black', (x, y, z), [(.030, -.02), (.041, -.014), (.041, .006), (.037, .011), (.033, .011), (.031, .008), (0, .008)])
     B.box(pid, 'plastic_black', (x, y + .013, z), (.016, .018, .062), .004, rot=(0, 8, 0), taper=.86)
     for a in np.arange(0, 360, B.lod(12, 24, 60)):
@@ -403,7 +429,7 @@ def cowl(B):
     # 隔板前緣往下的直立面（膠條下方），擋住後面的座艙與濾網
     W = [p for p in SEAL if abs(p[1]) < .56]
     def wall(b):
-        a = [[b.verts.new((x - .012, -z, yy)) for yy in (seal_y(z) - .004, .80, .56)] for x, z in W]
+        a = [[b.verts.new((x - .012, -z, yy)) for yy in (seal_y(z) - .004, .90, .56 if abs(z) > .30 else .875)] for x, z in W]
         for p, q in zip(a, a[1:]):
             for i in range(2): b.faces.new((p[i], p[i + 1], q[i + 1], q[i]))
         bmesh.ops.solidify(b, geom=b.faces[:], thickness=.003)
@@ -520,7 +546,22 @@ def harness(B):
         B.box(pid, 'plastic_black', (1.60, .915, .52), (.012, .030, .032), .003, rot=(0, 40, 0))
         B.box(pid, 'plastic_black', (1.585, .655, -.17), (.024, .02, .03), .004); B.box(pid, 'plastic_black', (1.55, .65, -.07), (.022, .03, .022), .004)
 
-ALL = [engine_cover, filler_cap, airbox, oil_filter, tank, cowl, seal, support, structure, harness]
+def wipers(B):
+    """雨刷：刷片貼著擋風玻璃下緣，位置是照片反推的（左 = 駕駛側較長）"""
+    from body_surface import WS
+    pid = 'body.wipers'
+    def on(z, y):   # 玻璃上高度 y 的點
+        xs = np.linspace(.70, 1.06, 90); ys = WS(xs, np.full(90, abs(z))); return float(np.interp(-y, -ys, xs))
+    for z0, z1, zp in ((-.52, .07, -.50), (.10, .56, .02)):
+        zs = np.linspace(z0, z1, B.lod(14, 8, 4)); y = lambda z: 1.004 + .012 * abs(z)
+        P = [(on(z, y(z)) + .004, y(z) + .006, z) for z in zs]
+        B.tube(pid, 'rubber', P, .0045, n=B.lod(8, 6, 4), flat=.8)
+        B.tube(pid, 'plastic_black', [(a + .003, b + .008, c) for a, b, c in P[1:-1] if 1] if len(P) > 4 else P, .008, n=B.lod(10, 6, 4), flat=.55)
+        m = (z0 + z1) / 2; q = (on(m, y(m)) + .010, y(m) + .022, m); a = (on(zp, .985) + .024, .978, zp)
+        B.tube(pid, 'plastic_black', [a, (a[0] - .006, a[1] + .022, zp + (m - zp) * .2), ((a[0] * .4 + q[0] * .6), q[1] + .004, zp + (m - zp) * .6), q], .0085, n=B.lod(10, 6, 4), flat=.6)
+        B.lathe(pid, 'plastic_black', a, [(.019, -.016), (.018, .012), (.013, .016), (0, .017)], n=B.lod(24, 14, 8))
+
+ALL = [wipers, engine_cover, filler_cap, airbox, oil_filter, tank, cowl, seal, support, structure, harness]
 if __name__ == '__main__':
     for d in (sys.argv[1:] or ['high', 'mid', 'low']):
         B = Build(d)
