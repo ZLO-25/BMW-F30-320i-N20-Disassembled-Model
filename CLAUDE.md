@@ -234,3 +234,13 @@ docs/            PLAN、DATA_SCHEMA、MODEL_SOURCES
 - 火星塞 `eng.ignition.spark_plug_set` 的 position.y 是 0.04（F0 從 0.09 降下來），電極在燃燒室頂；燃燒室常數在 `engineGeom.ts`（`ROOF_Y` / `SPARK_Y` / `CROWN_ABOVE_PIN`）。動火星塞、氣門、活塞時一起看。
 - `?stats=1` 另外提供 `window.__n20crank(deg)` 把曲軸擺到指定角度（截圖用）。
 - 點火順序 1-3-4-2 仍待查證（archive.org 的 ST1111 PDF 在雲端連不到）。
+
+## B1 之後（Blender 引擎室，2026-12-22，見 docs/B1_BAY_REPORT.md）
+- 引擎室外觀件（飾蓋、加油蓋、空濾盒、濾清器座、機油冷卻器、副水箱、雨刷飾板、膠條、水箱上支架、鈑金、線束）是 Blender 做的 GLB：原始碼 `scripts/blender/build_bay.py`（pip 的 `bpy`，不用裝 Blender 程式），輸出 `public/models/bay.{high,mid,low}.glb`。**改外形改這支 Python，不要手改 GLB**；重跑後一定要 `npm run models:pack` 壓縮，再跑 `npm test`（`bayModels.test.ts` 檢查節點齊全、面數與檔案大小）。
+- `modelRef` 寫 `glb:/models/bay.lod.glb#<零件 id>`，載入器依畫質換成 high / mid / low。節點名稱 = 零件 id。
+- 腳本用整車座標寫，匯出時減掉零件原點（原點從 `data/parts/*.json` 讀）。**改 JSON 的 position 之後要重跑腳本**，不然零件會跟著移位。
+- 材質名稱對應 `materialMatch.ts`：`paint_inner` = 引擎室鈑金（跟著車色、較霧較暗），`dark`、`filter` 也有對應；`red_cap`、`label_yellow`、`tank_shell` 等保留 GLB 自己的顏色。
+- `body.inner_structure`（避震塔、縱樑）焊死、不可拆；避震塔不再由 `bodyShell.ts` 畫。
+- 新零件要低於引擎蓋內面約 2 公分（z=0：x 0.9 → 1.072、x 1.5 → 0.996、x 2.0 → 0.898）。
+- GLB 載入失敗時只少那個零件（`GlbBoundary`），App 不會掛掉。
+- 照片上左避震塔前方的黑色大盒子還沒做：用途沒有確認，不要憑猜測命名。

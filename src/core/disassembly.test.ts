@@ -161,7 +161,7 @@ describe('真實資料：手排與自排各自都能從外殼一路拆到曲軸�
       const { state, stuck } = greedyTeardown(g)
       expect(stuck).toEqual([])
       const left = [...g.byId.keys()].filter(id => !removedSet(state).has(id))
-      expect(left.sort()).toEqual(['body.shell', 'car.root'])
+      expect(left.sort()).toEqual(['body.inner_structure', 'body.shell', 'car.root'])   // 車殼、引擎室鈑金是焊死的
     })
 
     it(`${v}：全部拆下後可以全部裝回，照反順序每一步都允許`, () => {

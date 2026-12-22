@@ -117,7 +117,7 @@ export function grainData(kind: GrainKind): Uint8Array {
       const w = worley(24, rnd)
       // 咬花：一顆顆圓頂小凸點
       h = normalize01(w.map(v => 1 - smooth(Math.min(1, v / 0.7))))
-      r = normalize01(h.map((v, i) => v * 0.6 + mottle[i] * 0.4))
+      r = normalize01(h.map((v, i) => v * 0.88 + mottle[i] * 0.12))   // 斑駁只留一點：大片平面（空濾盒、飾板）上會看出 128 格貼圖的重複方格
       break
     }
     case 'machined': {

@@ -1,4 +1,4 @@
-import { Suspense, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, Suspense, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useShallow } from 'zustand/react/shallow'
@@ -129,7 +129,7 @@ export function PartNode({ part, graph, detail, shadows }: Props) {
     return () => clearTimeout(t)
   }, [blockedToken])
 
-  const modelRef = useMemo(() => parseModelRef(part.modelRef), [part.modelRef])
+  const modelRef = useMemo(() => parseModelRef(part.modelRef, detail), [part.modelRef, detail])
   const modelHolder = useRef<THREE.Object3D | null>(null)
   const look: Look = flash ? { color: BLOCK, intensity: 0.9 } : selected ? { color: SELECT, intensity: 0.55 } : hovered ? { color: HOVER, intensity: 0.35 } : { color: NONE, intensity: 0 }
   const lookRef = useRef(look); lookRef.current = look
@@ -146,6 +146,7 @@ export function PartNode({ part, graph, detail, shadows }: Props) {
     applyHighlight(o, lookRef.current)
     applyVisibility(o, visRef.current, ghostOpacityFor(isBody, useAppStore.getState().stage), useAppStore.getState().anim !== null)
     applyShadows(o, shadows && !isBody)
+    redraw(true)   // GLB 是載入完才掛上來的，陰影圖也要補畫
   }
 
   // 爆炸圖 + 拆下飛出：每格畫面平滑靠近目標位置
@@ -199,13 +200,23 @@ export function PartNode({ part, graph, detail, shadows }: Props) {
         raycast={ignoreClicks ? () => null : undefined}>
         {modelRef.kind === 'procedural'
           ? <ProceduralHolder name={modelRef.name} detail={detail} onReady={onReady} />
-          : <Suspense fallback={null}>
-              <GlbObject url={modelRef.url} node={modelRef.node} onObject={onReady} />
-            </Suspense>}
+          : <GlbBoundary key={modelRef.url} url={modelRef.url}>
+              <Suspense fallback={null}>
+                <GlbObject url={modelRef.url} node={modelRef.node} onObject={onReady} />
+              </Suspense>
+            </GlbBoundary>}
       </group>
       {children.map(c => <PartNode key={c.id} part={c} graph={graph} detail={detail} shadows={shadows} />)}
     </group>
   )
+}
+
+/** 模型檔下載失敗（斷網、檔案壞掉）時只少這個零件，不要讓整個 App 掛掉。換畫質（換檔案）時會重試。 */
+class GlbBoundary extends Component<{ url: string; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch(e: unknown) { console.warn(`[model] ${this.props.url} 載入失敗，先不顯示這個零件`, e) }
+  render() { return this.state.failed ? null : this.props.children }
 }
 
 function ProceduralHolder({ name, detail, onReady }: { name: string; detail: Detail; onReady: (o: THREE.Object3D) => void }) {

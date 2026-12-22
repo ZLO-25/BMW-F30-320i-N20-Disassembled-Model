@@ -13,6 +13,9 @@ import type { Preset } from './registry'
 
 /** 名稱關鍵字（小寫比對），由上往下第一個符合的生效。 */
 const NAME_RULES: [RegExp, Preset][] = [
+  [/^paint_inner$/, 'paintInner'],     // 引擎室鈑金：車色但偏霧
+  [/^dark$/, 'dark'],
+  [/^filter$/, 'filter'],
   [/machin|turned|polish/, 'machinedAl'],
   [/cast.?al|alu|alumin/, 'castAl'],
   [/hot.?iron|manifold.?iron/, 'hotIron'],

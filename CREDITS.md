@@ -4,7 +4,7 @@
 
 ## 3D 模型
 
-目前沒有使用任何外部模型，所有零件皆為程式化建模（procedural）。
+目前沒有使用任何外部模型。零件是程式化建模（procedural），引擎室外觀件（`public/models/bay.*.glb`）是本專案用 Blender 自己建的，原始檔是 `scripts/blender/build_bay.py`。
 候選清單見 `docs/MODEL_SOURCES.md`。
 
 | 模型 | 作者 | 授權 | 網址 | 用途 |

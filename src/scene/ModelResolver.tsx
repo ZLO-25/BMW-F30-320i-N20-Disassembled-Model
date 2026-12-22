@@ -2,6 +2,7 @@
  * modelRef 解析：
  *   "procedural:<name>"            → 註冊表產生器
  *   "glb:/models/x.glb#NodeName"   → 載入 GLB，取指定節點（沒有 # 就整個場景）
+ *   "glb:/models/x.lod.glb#Node"   → 依畫質載入 x.high.glb / x.mid.glb / x.low.glb（手機不會下載到桌機的大檔）
  * 兩者都回傳 THREE.Object3D，PartNode 不在乎它從哪來。
  */
 import { useEffect, useMemo } from 'react'
@@ -60,10 +61,11 @@ function buildBounds(root: THREE.Object3D) {
   if (!scheduled && queue.length) { scheduled = true; idle(pump) }
 }
 
-export function parseModelRef(ref: string): { kind: 'procedural'; name: string } | { kind: 'glb'; url: string; node?: string } {
+export function parseModelRef(ref: string, detail: Detail = 'high'): { kind: 'procedural'; name: string } | { kind: 'glb'; url: string; node?: string } {
   if (ref.startsWith('procedural:')) return { kind: 'procedural', name: ref.slice('procedural:'.length) }
   const rest = ref.slice('glb:'.length)
-  const [url, node] = rest.split('#')
+  const [raw, node] = rest.split('#')
+  const url = raw.replace(/\.lod\.glb$/, `.${detail}.glb`)
   // base './' 部署時，絕對路徑要轉成相對 base
   const resolved = url.startsWith('/') ? `${import.meta.env.BASE_URL}${url.slice(1)}` : url
   return { kind: 'glb', url: resolved, node }
@@ -120,6 +122,10 @@ export function GlbObject({ url, node, onObject }: { url: string; node?: string;
     })
     return cloned
   }, [gltf, node])
-  useEffect(() => { onObject(obj); return () => disposeObject(obj) }, [obj]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (BVH) buildBounds(obj)
+    onObject(obj)
+    return () => disposeObject(obj)
+  }, [obj]) // eslint-disable-line react-hooks/exhaustive-deps
   return <primitive object={obj} />
 }

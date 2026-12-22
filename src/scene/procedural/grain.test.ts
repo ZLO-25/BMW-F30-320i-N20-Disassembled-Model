@@ -71,6 +71,7 @@ describe('U6 GLB 材質對應到 M.*', () => {
     expect(presetForMaterial({ name: 'Material.001', color: c(0xb8bcc2), metalness: 0.9 })).toBe('castAl')
     expect(presetForMaterial({ name: 'Material.002', color: c(0x55585d), metalness: 0.8 })).toBe('castIron')
     expect(presetForMaterial({ name: 'mat3', color: c(0x1b1d21), metalness: 0 })).toBe('blackPlastic')
+    expect(presetForMaterial({ name: 'paint_inner', color: c(0xcccccc), metalness: 0, transparent: false })).toBe('paintInner')
     expect(presetForMaterial({ name: 'paint', color: c(0x1f4fa8), metalness: 0.6 })).toBeNull()
     expect(presetForMaterial({ name: 'Material.004', color: c(0xd9731a), metalness: 0 })).toBeNull()
     expect(presetForMaterial({ name: 'glass', color: c(0x8fb5e8), metalness: 0, transparent: true })).toBeNull()
