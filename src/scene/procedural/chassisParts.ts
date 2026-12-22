@@ -4,7 +4,7 @@
  * 桿件類（控制臂、連桿）一律沿 +X 畫，長度固定，實際方向用資料的 rotation 轉。
  */
 import * as THREE from 'three'
-import { ORIGIN_DOWNPIPE, ORIGIN_MID, ORIGIN_MUFFLER, J0, MID_PATH, MUFFLER_INLET_PATH, DOWNPIPE_PATH, DOWNPIPE_TOP_PATH, PIPE_R, toLocal, pathLocal } from './exhaustGeom'
+import { ORIGIN_DOWNPIPE, ORIGIN_MID, ORIGIN_MUFFLER, TAILPIPE, J0, MID_PATH, MUFFLER_INLET_PATH, DOWNPIPE_PATH, DOWNPIPE_TOP_PATH, PIPE_R, toLocal, pathLocal } from './exhaustGeom'
 import { registerProcedural, segs, mat, M, mesh, rbox, cylX, cylY, cylZ, tube, at, type Detail } from './registry'
 
 const grp = (name = '', ...objs: THREE.Object3D[]) => { const g = new THREE.Group(); g.name = name; if (objs.length) g.add(...objs); return g }
@@ -463,10 +463,14 @@ registerProcedural('exhaust_mid_v1', (d) => {
 })
 registerProcedural('muffler_v1', (d) => {
   const g = grp()
-  g.add(mesh(rbox(d, 0.45, 0.2, 0.9, 0.06), M.steel()))
+  g.add(mesh(rbox(d, 0.42, 0.16, 0.98, 0.06), M.steel()))
   g.add(new THREE.Mesh(tube(d, pathLocal(ORIGIN_MUFFLER, MUFFLER_INLET_PATH), PIPE_R), M.steel()))  // 進口管：從 J2 貼地走，過副車架後爬升進箱體
-  g.add(mesh(cylX(d, 0.035, 0.18), M.machinedAl(), -0.3, 0, -0.3))  // 單支尾管在左側（-Z，駕駛座側），依 ZL 實車車尾照片
-  for (const z of [-0.2, 0.2]) g.add(mesh(cylY(d, 0.004, 0.12), M.rubber(), 0, 0.14, z))  // 吊耳
+  // 單支尾管在左側（-Z，駕駛座側），位置依 ZL 實車車尾照片反推；管口是空心的
+  const [tx, ty, tz] = toLocal(ORIGIN_MUFFLER, TAILPIPE)
+  const tip = new THREE.LatheGeometry([[0.0365, -0.17], [0.0375, 0.0], [0.0365, 0.002], [0.0335, 0.0], [0.0325, -0.12], [0, -0.12]].map(([r, y]) => new THREE.Vector2(r, y)), d === 'low' ? 12 : 28)
+  tip.rotateZ(Math.PI / 2)
+  g.add(mesh(tip, M.machinedAl(), tx, ty, tz))
+  for (const z of [-0.2, 0.2]) g.add(mesh(cylY(d, 0.004, 0.12), M.rubber(), 0, 0.12, z))  // 吊耳
   return g
 })
 
@@ -496,8 +500,8 @@ registerProcedural('sensor_pair_v1', (d) => grp('',
 // ───────────────────────── 車身蓋板 ─────────────────────────
 // 前後保桿、行李廂蓋、引擎蓋在 R3 改由 bodyShell.ts 從同一張車皮切出來（*_v2）
 registerProcedural('undertray_v1', (d) => grp('',
-  mesh(rbox(d, 1.3, 0.01, 1.1, 0.02), M.blackPlastic()),
-  mesh(rbox(d, 0.4, 0.01, 0.3, 0.01), M.blackPlastic(), 0, 0.005, 0),
+  mesh(rbox(d, 1.3, 0.01, 1.1, 0.02), M.dark()),
+  mesh(rbox(d, 0.4, 0.01, 0.3, 0.01), M.dark(), 0, 0.005, 0),
 ))
 
 // ── P6：保養用到的車身零件 ──

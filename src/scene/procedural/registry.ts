@@ -53,6 +53,8 @@ export const PAINTS = {
 } as const
 export type PaintKey = keyof typeof PAINTS
 let paintKey: PaintKey = 'zl_white'
+/** 車身頂點顏色的倍率，和 scripts/blender/body_light.py 的 GAIN 一樣 */
+const LIGHT_GAIN = 1.5
 /** 引擎室裡的鈑金：同一個車色，但沒有亮光清漆、也比較舊，所以暗一點、霧一點（ZL 引擎室照片） */
 const INNER_PAINT = { shade: 0.5, roughness: 0.55 }
 export function applyPaint(key: PaintKey, root?: THREE.Object3D) {
@@ -136,6 +138,22 @@ export const M = {
     const m = new THREE.MeshPhysicalMaterial({ color: p.color, metalness: p.metalness, roughness: p.roughness, clearcoat: 1, clearcoatRoughness: 0.03 })
     m.shadowSide = THREE.DoubleSide   // 車皮是一層薄殼：正反面都要擋光，不然車底會透光
     m.userData.paint = true
+    return m
+  },
+  /** 車身外觀的烤漆：頂點顏色存了 Blender 算好的光（body_light.py），所以縫邊、後視鏡下方、輪拱邊會自然變暗 */
+  paintLit: () => {
+    const m = M.paint()
+    m.vertexColors = true
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb *= ${LIGHT_GAIN.toFixed(2)};`)
+        // 照不到光的地方也不該有亮亮的天空反射
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+  float litSpec = smoothstep(0.0, 0.7, vColor.r * ${LIGHT_GAIN.toFixed(2)});
+  reflectedLight.indirectSpecular *= litSpec;
+  clearcoatSpecularIndirect *= litSpec;`)
+    }
+    m.customProgramCacheKey = () => 'paint-lit'
     return m
   },
   paintInner: () => {

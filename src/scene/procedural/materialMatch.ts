@@ -38,8 +38,8 @@ const EXACT_RULES: [RegExp, Preset][] = [
   [/^gloss_black$/, 'pianoBlack'],
   [/^lamp_lens$/, 'lampLens'],
 ]
-/** 燈具、飾條、車牌：GLB 自己的顏色就是要的，不要套金屬 / 塑膠的顆粒紋理 */
-const KEEP = /^(lamp|tail|reflector|trim|plate|badge)_/
+/** 燈具、飾條、車牌、輪圈、輪胎：GLB 自己的顏色就是要的，不要套金屬 / 塑膠的顆粒紋理 */
+const KEEP = /^(lamp|tail|reflector|trim|plate|badge|wheel|tyre)_/
 
 export interface MaterialInfo {
   name: string

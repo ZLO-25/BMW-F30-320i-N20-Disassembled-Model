@@ -37,11 +37,15 @@ const ENV_URL = `${import.meta.env.BASE_URL}env/warehouse.exr`
 /** 全景照片繞 Y 軸轉的角度；和 scripts/blender/bake_ground_shadow.py 的 TURN 要一樣，影子才對得上 */
 export const ENV_TURN = 0
 /** 照片拍攝高度（公尺）與投影半徑：決定背景的牆離車多遠 */
-const ENV_HEIGHT = 2.5, ENV_RADIUS = 17
+const ENV_HEIGHT = 3.2, ENV_RADIUS = 36
 let photo: Promise<THREE.DataTexture> | null = null
 function loadPhoto() {
   photo ??= import('three/examples/jsm/loaders/EXRLoader.js').then(m => new m.EXRLoader().loadAsync(ENV_URL)).then(t => {
     const tex = t as THREE.DataTexture
+    // 壓縮留下的負值會在燈管旁邊變成黑邊：半精度浮點數最高位是正負號，負的一律歸零
+    const d = tex.image.data
+    if (d instanceof Uint16Array) for (let i = 0; i < d.length; i++) if (d[i] & 0x8000) d[i] = 0
+    tex.needsUpdate = true
     tex.mapping = THREE.EquirectangularReflectionMapping
     tex.minFilter = tex.magFilter = THREE.LinearFilter
     return tex
@@ -156,6 +160,15 @@ const GROUND_SHADOW: [number, number] = [3.6, 2.2]
 export function useWholeCar(): boolean {
   return useAppStore(s => s.bodyMode === 'solid' && s.explode === 0 && s.removedIds.size === 0 && Object.values(s.sysVis).every(v => v === 'show'))
 }
+/** 主光。整車時車身的明暗已經烘在模型裡（body_light.py），再加平行光會多一塊後視鏡的硬影子，所以關掉 */
+export function KeyLight({ shadows, size }: { shadows: boolean; size: number }) {
+  const whole = useWholeCar()
+  return (
+    <directionalLight key={size} position={[3, 7, 2.5]} intensity={whole ? 0 : 0.7} castShadow={shadows}
+      shadow-mapSize={[size || 1024, size || 1024]} shadow-bias={-0.0004} shadow-normalBias={0.01}
+      shadow-camera-left={-2.5} shadow-camera-right={2.5} shadow-camera-top={2.5} shadow-camera-bottom={-2.5} shadow-camera-near={1} shadow-camera-far={16} />
+  )
+}
 export function BakedGroundShadow() {
   const whole = useWholeCar()
   const [map, setMap] = useState<THREE.Texture | null>(null)
@@ -173,6 +186,56 @@ export function BakedGroundShadow() {
       <meshBasicMaterial map={map} transparent blending={THREE.MultiplyBlending} premultipliedAlpha toneMapped={false} depthWrite={false} />
     </mesh>
   )
+}
+
+/**
+ * 車子完整、實體顯示時，車底和輪拱裡的零件被車身擋著，實際上只照得到一點點光。
+ * 環境光不會自己算遮擋（車底的零件會亮得像在發光），所以這時把它們吃到的環境光調暗；
+ * 一打開引擎蓋、透視或拆零件就恢復。
+ */
+const UNDER_LIGHT = 0.16
+const BRAKE_LIGHT = 0.5    // 煞車碟盤、卡鉗從輻條縫看得到，沒有車底那麼暗
+export function UnderbodyShade({ rebuild }: { rebuild: string }) {
+  const scene = useThree(s => s.scene)
+  const whole = useWholeCar()
+  const variant = useAppStore(s => s.variant)
+  useEffect(() => {
+    if (!whole) return
+    const touched: { m: THREE.MeshStandardMaterial; k: number }[] = []
+    const dim = () => {
+      const env = scene.environment
+      if (!env) return
+      const walk = (o: THREE.Object3D, skip: boolean) => {
+        if (/^[a-z]+\.[a-z0-9_.]+$/.test(o.name)) skip = o.name.startsWith('body.') || o.name.startsWith('chs.wheel_')
+        const mm = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
+        if (!skip && partOf(o) && mm && !Array.isArray(mm) && typeof mm.metalness === 'number' && mm.envMap !== env) {
+          if (!mm.envMap) touched.push({ m: mm, k: mm.envMapIntensity })
+          mm.envMap = env; mm.envMapIntensity = /(^|\.)brk\.[fr]_(rotor|caliper)/.test(nameOf(o)) ? BRAKE_LIGHT : UNDER_LIGHT
+        }
+        for (const c of o.children) walk(c, skip)
+      }
+      walk(scene, false)
+      redraw()
+    }
+    dim()
+    const ids = [400, 1500, 4000].map(ms => setTimeout(dim, ms))   // GLB 與環境照片是後來才載入的
+    return () => {
+      ids.forEach(clearTimeout)
+      for (const { m, k } of touched) { m.envMap = null; m.envMapIntensity = k }
+      redraw()
+    }
+  }, [scene, whole, variant, rebuild])
+  return null
+}
+/** 這個 mesh 屬於哪個零件 */
+function nameOf(o: THREE.Object3D | null): string {
+  for (let q = o; q; q = q.parent) if (/^[a-z]+\.[a-z0-9_.]+$/.test(q.name)) return q.name
+  return ''
+}
+/** 往上找得到零件 id（car.root 底下）才算車子的零件；地面、背景不算 */
+function partOf(o: THREE.Object3D | null): boolean {
+  for (let q = o; q; q = q.parent) if (q.name === 'car.root') return true
+  return false
 }
 
 /**

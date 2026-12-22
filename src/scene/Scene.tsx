@@ -13,7 +13,7 @@ import { bootDone } from '../boot'
 import { redraw, tickRedraw } from './redraw'
 import { OverlayCamera, DEFAULT_FOV } from './OverlayCamera'
 import { useOverlayStore, overlayCamera } from '../store/useOverlayStore'
-import { WorkshopEnvironment, StageFloor, BakedGroundShadow, SoftContactShadows, WorkLight, PaintSync, STUDIO_COLORS } from './Stage'
+import { WorkshopEnvironment, KeyLight, StageFloor, BakedGroundShadow, UnderbodyShade, SoftContactShadows, WorkLight, PaintSync, STUDIO_COLORS } from './Stage'
 import { Governor, profileFor } from '../core/quality'
 
 /** E3：後處理（N8AO、postprocessing 約 100 KB gzip）延遲載入；L0／L1 完全用不到就不下載。分包規則見 vite.config.ts */
@@ -243,11 +243,10 @@ export function Scene({ data }: { data: DataBundle }) {
       <RedrawDriver shadows={shadows} />
       <QualityGovernor />
       <WorkshopEnvironment intensity={ENV_INTENSITY} bg={bg.bg} />
-      <directionalLight key={profile.shadowMap} position={[3, 7, 2.5]} intensity={0.7} castShadow={shadows}
-        shadow-mapSize={[profile.shadowMap || 1024, profile.shadowMap || 1024]} shadow-bias={-0.0004} shadow-normalBias={0.01}
-        shadow-camera-left={-2.5} shadow-camera-right={2.5} shadow-camera-top={2.5} shadow-camera-bottom={-2.5} shadow-camera-near={1} shadow-camera-far={16} />
+      <KeyLight shadows={shadows} size={profile.shadowMap} />
       <StageFloor shadows={shadows} colors={bg} />
       <BakedGroundShadow />
+      <UnderbodyShade rebuild={detail} />
       <SoftContactShadows resolution={profile.contact} />
       <WorkLight />
       <PaintSync />

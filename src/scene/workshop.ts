@@ -148,4 +148,4 @@ export function concreteMaterial(radius: number): THREE.MeshStandardMaterial {
   }
   return m
 }
-const FLOOR_COLOR = 0xb0aea8
+const FLOOR_COLOR = 0xcfcdc6

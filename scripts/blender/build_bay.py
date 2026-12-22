@@ -252,7 +252,7 @@ class Build:
                 if pid == 'eng.head.engine_cover' or pid.startswith('body.') and pid.count('.') == 1 and pid.split('.')[1] in ('shell', 'hood', 'front_bumper', 'rear_bumper', 'trunk_lid'): o['shell'] = True      # 播放引擎動畫時自動半透明
                 stat[pid] = stat.get(pid, 0) + sum(len(p.vertices) - 2 for p in o.data.polygons)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        bpy.ops.export_scene.gltf(filepath=path, export_yup=True, export_extras=True, export_texcoords=False, export_apply=False, export_animations=False)
+        bpy.ops.export_scene.gltf(filepath=path, export_yup=True, export_extras=True, export_texcoords=False, export_vertex_color='ACTIVE', export_apply=False, export_animations=False)
         print(f'BAY {self.d}: {sum(stat.values())} tris, {os.path.getsize(path) // 1024} KB', json.dumps(stat))
 
 

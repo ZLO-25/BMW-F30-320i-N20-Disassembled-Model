@@ -5,12 +5,14 @@
  */
 export type V3 = readonly [number, number, number]
 
+/** 尾管出口中心（整車座標）：ZL 車尾照反推，左側單支 */
+export const TAILPIPE: V3 = [-2.285, 0.356, -0.468]
 export const PIPE_R = 0.03                       // 主管半徑
 
 // 零件原點（= exhaust.json position）
 export const ORIGIN_DOWNPIPE: V3 = [1.15, 0.17, 0.22]
 export const ORIGIN_MID: V3 = [-0.48, 0.15, 0.2]
-export const ORIGIN_MUFFLER: V3 = [-1.96, 0.25, 0]
+export const ORIGIN_MUFFLER: V3 = [-1.96, 0.345, 0]
 
 // 接點（整車座標）
 export const J0: V3 = [1.09, 0.468, 0.27]        // 渦輪出口 ↔ 下導管
@@ -34,7 +36,7 @@ export const DOWNPIPE_TOP_PATH: V3[] = [[J0[0], J0[1] - 0.008, J0[2]], [J0[0], J
 /** 中段：J1 → J2 一根直管 */
 export const MID_PATH: V3[] = [J1, J2]
 /** 消音器進口管：J2 → 貼地走過副車架下方 → 爬升進箱體 */
-export const MUFFLER_INLET_PATH: V3[] = [J2, [-1.67, RUN_Y, RUN_Z], [-1.72, 0.19, RUN_Z], [-1.78, 0.21, RUN_Z]]
+export const MUFFLER_INLET_PATH: V3[] = [J2, [-1.62, RUN_Y, RUN_Z], [-1.69, 0.20, RUN_Z], [-1.735, 0.285, RUN_Z], [-1.79, 0.315, RUN_Z]]
 
 /** 世界座標 → 該零件的區域座標 */
 export const toLocal = (o: V3, p: V3): [number, number, number] => [p[0] - o[0], p[1] - o[1], p[2] - o[2]]
