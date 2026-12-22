@@ -22,7 +22,7 @@ import bpy, bmesh
 
 MATS.update({
     'paint_body': ((.80, .80, .78), .3, 0), 'gloss_black': ((.006, .006, .007), .12, 0), 'glass_tint': ((.012, .014, .016), .04, 0),
-    'trim_satin': ((.55, .56, .57), .28, 1), 'lamp_lens': ((.10, .11, .12), .03, 0), 'lamp_bezel': ((.075, .075, .08), .42, .35), 'lamp_lid': ((.50, .51, .53), .30, .85), 'lamp_mirror': ((.62, .63, .65), .16, 1),
+    'trim_satin': ((.55, .56, .57), .28, 1), 'lamp_lens': ((.10, .11, .12), .03, 0), 'lamp_bezel': ((.030, .029, .028), .42, .25), 'lamp_lid': ((.50, .51, .53), .30, .85), 'lamp_mirror': ((.62, .63, .65), .16, 1),
     'lamp_ring': ((.42, .44, .47), .2, 0), 'lamp_glass': ((.02, .025, .035), .02, .2), 'lamp_amber': ((.24, .055, .008), .25, 0),
     'tail_red': ((.17, .003, .006), .06, 0), 'tail_glow': ((.62, .010, .012), .15, 0), 'tail_dark': ((.045, .002, .004), .1, 0), 'tail_clear': ((.55, .5, .5), .1, .4),
     'reflector_red': ((.42, .008, .012), .15, 0), 'plate_blank': ((.86, .87, .88), .4, 0), 'badge_seat': ((.10, .10, .11), .25, .6),
@@ -111,7 +111,7 @@ def join_a(ms):
     m = join(ms); m.A = {k: np.concatenate([q.A[k] for q in ms]) for k in ms[0].A}; return m
 def flange(m, depth=.012, r=.0012, mask=None, wall=None):
     """開口邊緣往內折：小圓角 + 直立面。中心線（z = 0）不折。wall：直立面另外收集（板件縫用深色，才看得出縫）"""
-    e = border(m); z = np.abs(m.V[:, 2]) < 1e-5; e = e[~(z[e[:, 0]] & z[e[:, 1]])]
+    e = border(m); z = np.abs(m.V[:, 2]) < 3e-4; m.V[z, 2] = 0; e = e[~(z[e[:, 0]] & z[e[:, 1]])]
     if 'weld' in m.A: w_ = m.A['weld'] > .5; m.A['pf'] = w_ * 1.; e = e[~(w_[e[:, 0]] & w_[e[:, 1]])]   # 相鄰曲面直接接上的邊
     if mask is not None: e = e[mask(m.V[e].mean(1))]
     if not len(e): return m
@@ -168,7 +168,7 @@ def dense(P, n=6, closed=False):
 
 # ───────────────────────── 描線 → 區域 ─────────────────────────
 sm = lambda P, r=.012: smooth(P, r, 5)
-hl = np.vstack([[UA(1.809, .813), .696], [UA(1.864, .776), .712], [UA(1.903, .739), .722], [UA(1.94, .702), .735], [UA(1.985, .665), .735], [UA(2.030, .616), .715], uy('headlamp')[6:]])
+hl = np.vstack([[UA(1.809, .813), .696], [UA(1.864, .776), .7096], [UA(1.903, .739), .7139], [UA(1.94, .702), .7152], [UA(1.985, .665), .7112], [UA(2.034, .610), .7003], uy('headlamp')[6:]])      # 上緣外段：葉子板尖角的高度由斜前照片反投影
 HLB = hl; _u = np.linspace(UA(2.19, .48), UA(1.80, .82), 160); _k = RING.knots(_u)
 # 頭燈：上緣貼著引擎蓋的縫走（兩者之間留 1.5 mm，加上引擎蓋自己的縫約 4 mm）
 _t = np.linspace(hl[0, 0], hl[8, 0], 60); _r = np.interp(_t, hl[8::-1, 0], hl[8::-1, 1]); _h = np.interp(_t, _u, _k[:, 8, 1], left=9, right=9); _d = _h - _r
@@ -270,7 +270,7 @@ def tess(me, h):
 class Body(Bay):
     def __init__(self, d):
         super().__init__(d); self.h = self.lod(.0090, .015, .030); self.raw = {}
-        self.gap = self.lod(.0023, .0025, .0032)
+        self.gap = self.lod(.0030, .0030, .0034)
     def put(self, pid, mat, m, tris=None, both=True):
         """both=True：m 是右半邊，自動加左半邊。tris=(high, mid, low) 目標面數；None = 不減面"""
         if not len(m.F): return
@@ -370,7 +370,7 @@ def panels(B):
     m = cut(m, lambda u, y, x: np.where(u < U(1.6), sliver(u, y), 1.))
     m = cut(m, lambda u, y, x: np.where(u < 1, -sdf(KID, u, y) - .001, 1)); m = cut(m, lambda u, y, x: np.where(u < 1, -sdf(CEN, u, y), 1)); m = cut(m, lambda u, y, x: np.where(u < U(1.7), -sdf(SINT, u, y), 1))
     for P in (TLO, TLI): m = cut(m, lambda u, y, x: np.where(u > U(-1.7), -sdf(P, u, y) - .0015, 1))
-    dD = [dense(p3(n)[:, :2], 5) for n in ('doorF', 'doorB', 'doorR')]; dD[0] = np.vstack([[.772, .925], dD[0]]); dD[1] = np.vstack([[-.222, .99], dD[1]]); dD[2] = np.vstack([[-1.262, 1.03], dD[2]]); sill = p3('sill')[:, :2]
+    dD = [dense(p3(n)[:, :2], 5) for n in ('doorF', 'doorB', 'doorR')]; dD[0] = np.vstack([[.764, .938], [.772, .925], dD[0]]); dD[1] = np.vstack([[-.222, .99], dD[1]]); dD[2] = np.vstack([[-1.262, 1.03], dD[2]]); sill = p3('sill')[:, :2]
     side = lambda x: (x < 1.3) & (x > -1.6)
     hi = B.d == 'high'                               # high 切出真的縫；mid / low 在表面畫細線
     seam = lambda m, fn: (lambda q: clip(q, fn(q.A['u'], q.A['y'], q.V[:, 0]) - g))(refine(m, fn, .0042)) if hi else m
@@ -406,7 +406,8 @@ def panels(B):
     # ── 車側上半 ──
     DLO = sm(p3('dlo')[:, :2], .02); X = s.V[:, 0]; s.A['d'] = sdf(DLO, X, s.A['y']); s.A['e'] = np.minimum(1, 1.)*np.ones(len(X))
     tp = clip(s, -s.A['d']); hs = p3('dlo')[:, :2]
-    for P in ([[-.222, .99], [-.218, .965]], [[-1.262, 1.03], [-1.25, 1.00]]): fn = lambda u, y, x: pdist(np.array(P), x, y); tp = refine(tp, fn, .0042) if hi else tp; tp = clip(tp, fn(0, tp.A['y'], tp.V[:, 0]) - g) if hi else tp
+    for P in ([[-.222, .99], [-.218, .965]], [[-1.262, 1.03], [-1.25, 1.00]], [[.774, .922], [.757, .948]], [[.707, .977], [.762, 1.017]]):   # B 柱、後門、葉子板接門角、A 柱根部
+         fn = lambda u, y, x: pdist(np.array(P), x, y); tp = refine(tp, fn, .0042) if hi else tp; tp = clip(tp, fn(0, tp.A['y'], tp.V[:, 0]) - g) if hi else tp
     B.panel('body.shell', tp, depth=.010)
     st = B.lod(.012, .025, .07); B.band('body.shell', 'trim_satin', DLO, [(-.0005, -.004), (.0002, .0008), (.0022, .0022), (.0065, .0022), (.0085, .0008), (.0088, -.004)] if B.d != 'low' else [(0, .001), (.009, .001)], B.side_at, st)
     B.band('body.shell', 'gloss_black', DLO, [(.0088, -.002), (.0095, .0002), (.018, .0002), (.0205, -.0045)] if B.d != 'low' else [(.009, 0), (.021, -.004)], B.side_at, st)
@@ -430,7 +431,8 @@ def panels(B):
         t = off(t, -.002); a = clip(t, t.A['d'] - (.028 if n == 'ws' else .034)); b = clip(t, (.028 if n == 'ws' else .034) - t.A['d']); B.put('body.shell', 'glass_tint', a, tr_); B.put('body.shell', 'gloss_black', b, (1800, 700, 260))
     e = e11(.78, -1.748, B.lod(90, 45, 20)); B.put('body.shell', 'rubber', tube(e - [0, .0035, 0], .0048, B.lod(8, 6, 4)))
     for E in (np.array(RFE), np.array(RRE)): P = dense(E, 4); P = np.vstack([(P[1:] * [1, 1, -1])[::-1], P]); B.put('body.shell', 'rubber', tube(P - [0, .0045, 0], .0045, B.lod(8, 6, 4)), both=False)
-    B.panel('body.hood', B.patch('hood', g)); under = B.patch('hood', .010, h=B.lod(.02, .03, .05)); under = off(under, -.012); under.F = under.F[:, ::-1]; under.N = -under.N; B.put('body.hood', 'paint_inner', under, (4000, 1500, 500))
+    B.panel('body.hood', B.patch('hood', g * 1.3)); P = hb - np.array([0, .0068, 0]); P[:, 2] -= .0015; B.put('body.hood', 'dark', tube(P, .0048, B.lod(8, 6, 4)))      # 縫底下的黑色膠條，縫才看得出來
+    under = B.patch('hood', .010, h=B.lod(.02, .03, .05)); under = off(under, -.012); under.F = under.F[:, ::-1]; under.N = -under.N; B.put('body.hood', 'paint_inner', under, (4000, 1500, 500))
     k = B.patch('deck', .0); eu = PL.inv(k.V[:, 0], k.V[:, 2])[:, 0]; lip = eu > UA(-2.134, .59); k = clip(k, np.where(lip, k.A['d'] + 1e-6, k.A['d'] - g * 1.2)); eu = PL.inv(k.V[:, 0], k.V[:, 2])[:, 0]; k.A['weld'] = ((k.A['d'] < 1e-4) & (eu > UA(-2.134, .59))) * 1.; B.panel('body.trunk_lid', k, depth=.010)
 
 def lamps(B):
@@ -542,6 +544,15 @@ def rear(B):
     (P,), (N,) = B.at(L, .980); disc(B, 'body.trunk_lid', P, N, .0405); (P,), (N,) = B.at(L, .832); plate(B, 'body.trunk_lid', P + [.016, 0, 0], np.array([-1, -.02, 0]))
     V = np.array([[-2.232, .918, 0], [-2.226, .918, .16], [-2.214, .918, .30]]); B.put('body.trunk_lid', 'plastic_black', tube(np.vstack([(V[1:] * [1, 1, -1])[::-1], V]) + [.012, -.006, 0], .004, 6), both=False)
 
+def spoiler(B):
+    """行李廂蓋後緣的亮黑小尾翼（ZL 實車加裝，照車尾照片）：兩端收到零，中段高約 3 公分"""
+    deck = DOM['deck'][0]; tl = uy('tline'); u = np.linspace(5.168, L, B.lod(60, 30, 12)); E, _ = B.at(u, np.interp(u, tl[:, 0], tl[:, 1]), True); E[-1, 2] = 0
+    E = np.vstack([E, (E[:-1] * [1, 1, -1])[::-1]]); s = np.abs(E[:, 2]) / np.abs(E[0, 2]); t = np.clip((1 - s) / .30, 0, 1) ** .7
+    b = nrm(np.stack([-np.ones(len(s)), np.zeros(len(s)), .30 * E[:, 2] / .58], 1)); up = np.array([0, 1., 0])
+    def on(d, h): P = E - b * np.broadcast_to(d, len(s))[:, None]; P[:, 1] = np.maximum(deck(P[:, 0], P[:, 2]), E[:, 1]); return P + up * np.broadcast_to(h, len(s))[:, None]
+    H = .007 + .027 * t; sec = [on(.016 + .050 * t, -.005), on(.0145 + .043 * t, .0025), on(.014 + .026 * t, .004 + .009 * t), on(.012 + .010 * t, .005 + .019 * t), on(.010 - .006 * t, H), on(.010 - .009 * t, H - .003), on(.011 - .002 * t, H * .35), on(.012, -.005)]
+    B.put('body.trunk_lid', 'gloss_black', loft(np.stack(sec, 1)), both=False)
+
 def details(B):
     pid = 'body.shell'
     for n in ('handF', 'handR'):   # 門把：前端尖、後端圓的長條，中間懸空；前門後段是鎖頭蓋（照片）
@@ -592,7 +603,7 @@ def underside(B):
     B.box(pid, 'plastic_black', (.60, .78, 0), (.02, .36, 1.38), .004)
     for s in (1, -1): B.box(pid, 'dark', (.08, .225, .585 * s), (1.90, .012, .52), 0)
 
-ALL = [panels, lamps, front, rear, details, underside]
+ALL = [panels, lamps, front, rear, spoiler, details, underside]
 if __name__ == '__main__':
     out = os.environ.get('BODY_OUT', OUT)
     for d in ([a for a in sys.argv[1:] if a in ('high', 'mid', 'low')] or ['high', 'mid', 'low']):
