@@ -310,7 +310,8 @@ class Body(Bay):
         if not w: return
         # 縫的直立面不減面（細長條減面會拉出尖刺）。葉子板貼著引擎蓋的那一段是烤漆，不是黑的
         q = w[0]; c = q.V[q.F].mean(1); on = (pid == 'body.shell') & (c[:, 0] > .97) & (c[:, 0] < 1.93) & (np.abs(np.abs(c[:, 2]) - np.interp(c[:, 0], hb[::-1, 0], hb[::-1, 2])) < .025) & (c[:, 1] > np.interp(c[:, 0], hb[::-1, 0], hb[::-1, 1]) - .03)
-        for k, mt in ((~on, 'dark'), (on, 'paint_body')):
+        tip = (np.abs(c[:, 0] - 2.02) < .040) & (np.abs(np.abs(c[:, 2]) - .610) < .050) & (c[:, 1] > .690)      # 保桿尖角（引擎蓋與頭燈之間）太薄，直立面會穿出引擎蓋：不做
+        for k, mt in ((~on & ~tip, 'dark'), (on, 'paint_body')):
             if k.any(): self.put(pid, mt, compact(Me(q.V, q.N, q.F[k], q.A)), 'planar', both)
 
     # ── 曲面取樣 ──

@@ -258,4 +258,7 @@ make_backdrop.py ─► build_body.py ─────► bake_ground_shadow.py �
 - 環境：`public/env/warehouse.exr`（反射與光，Poly Haven CC0）、`warehouse_bg.webp`（背景）、`ground_shadow.webp`（整車時的地面陰影）。整車、實體、沒拆東西時（`useWholeCar()`）主光關掉、用烘好的影子；一拆、透視或爆炸就換回即時光影。
 - 預設車殼模式是「實體」（`useAppStore` 的 `bodyMode`），不再是透視。
 - 不放廠牌標誌與字樣：徽章座、車牌、輪圈蓋都是素面。`KEEP`（materialMatch.ts）列的前綴保留 GLB 自己的顏色。
+- 引擎蓋縫、頭燈上緣的位置是用斜前照片反投影校正過的（`body_surface.py` 的 `R[8]`、`build_body.py` 的 `hl`）；縫底下有一條黑膠條（在 `body.hood`），縫才看得出來。
+- `PostFX.tsx` 在色調映射之後多做一次 SMAA：msaa 是在映射之前平均的，白漆太亮，細縫會斷成虛線。不要拿掉。
+- 車尾的亮黑小尾翼（`spoiler()`）是 ZL 實車加裝的，屬於行李廂蓋。
 - 照片只能描線，不能放進 repo；並排比較圖只放專案檔案。
