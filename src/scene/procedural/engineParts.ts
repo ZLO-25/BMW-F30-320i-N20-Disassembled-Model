@@ -100,6 +100,9 @@ registerProcedural('valve_cover_v2', (d) => {
   }
   // 頂部加強肋
   for (const x of [-0.27, -0.18, -0.09, 0, 0.09, 0.18, 0.27]) g.add(mesh(rbox(d, 0.006, 0.012, 0.2, 0.002), p(), x, 0.073, -0.01))
+  // 右前角往排氣側伸出去的加油口座（ZL 實車照片：加注蓋在引擎飾蓋右前方的台階上）
+  g.add(mesh(rbox(d, 0.15, 0.05, 0.21, 0.016), p(), 0.24, 0.066, 0.23))
+  g.add(mesh(cylY(d, 0.034, 0.02), p(), 0.252, 0.098, 0.282))
   // 內建油氣分離器 / PCV
   g.add(mesh(rbox(d, 0.2, 0.03, 0.07, 0.012), p(), -0.13, 0.075, -0.1))
   g.add(mesh(cylY(d, 0.022, 0.02), p(), -0.2, 0.095, -0.1))
@@ -407,9 +410,8 @@ const P_COMP_OUT: [number, number, number] = [0.11, 0.25, 0.31]
 const P_THROTTLE_IN: [number, number, number] = [0.395, 0.193, -0.28]
 const P_IC_R: [number, number, number] = [0.95, -0.07, 0.29]
 const P_IC_L: [number, number, number] = [0.95, -0.07, -0.29]
-// R2：空濾盒搬到引擎前方中間（車座標 x 1.80、y 0.82、z -0.04），出口在它的右後方
-//   出口車座標 ≈ (1.80 - 0.215, 0.82 - 0.005, -0.04 + 0.30) → 引擎座標（減掉 eng.assembly 的 1.15, 0.4, 0）
-const P_AIRBOX_OUT: [number, number, number] = [0.435, 0.415, 0.26]
+// 空濾盒（build_bay.py 的 airbox）出口在右後方：車座標 (1.665, 0.805, 0.262) → 引擎座標（減掉 eng.assembly 的 1.15, 0.4, 0）
+const P_AIRBOX_OUT: [number, number, number] = [0.515, 0.405, 0.262]
 
 /** 把一個「沿 Y 軸」的環形幾何（管束、波紋）擺到管子端點 p，朝向 p → toward 的方向 */
 function clampLike(_d: Detail, geo: THREE.BufferGeometry, p: readonly number[], toward: readonly number[], m: THREE.Material): THREE.Mesh {
@@ -424,13 +426,13 @@ function clampLike(_d: Detail, geo: THREE.BufferGeometry, p: readonly number[], 
 registerProcedural('inlet_duct_v1', (d) => {
   const g = new THREE.Group()
   // R2：從前方的空濾盒出口往後、往下，沿著引擎右前方接到渦輪壓縮端
-  const path: [number, number, number][] = [P_AIRBOX_OUT, [0.38, 0.39, 0.285], [0.32, 0.3, 0.3], [0.26, 0.2, 0.29], [0.2, 0.14, 0.278], P_COMP_IN]
+  const path: [number, number, number][] = [P_AIRBOX_OUT, [0.45, 0.37, 0.285], [0.37, 0.29, 0.3], [0.28, 0.2, 0.29], [0.2, 0.14, 0.278], P_COMP_IN]
   g.add(mesh(tube(d, path, 0.034), M.rubber()))
   // 波紋段（往下彎的那一段）
   if (d !== 'low') for (let i = 0; i < 6; i++) {
     const t = i / 5
-    const p = [0.335 - t * 0.05, 0.33 - t * 0.09, 0.298 - t * 0.006] as const
-    g.add(clampLike(d, new THREE.TorusGeometry(0.036, 0.004, 6, segs(d, 20, 12, 8)).rotateX(Math.PI / 2), [p[0], p[1], p[2]], [p[0] - 0.05, p[1] - 0.09, p[2]], M.rubber()))
+    const p = [0.405 - t * 0.075, 0.33 - t * 0.085, 0.296 - t * 0.0] as const
+    g.add(clampLike(d, new THREE.TorusGeometry(0.036, 0.004, 6, segs(d, 20, 12, 8)).rotateX(Math.PI / 2), [p[0], p[1], p[2]], [p[0] - 0.075, p[1] - 0.085, p[2]], M.rubber()))
   }
   // 兩端的蝸桿式管束
   g.add(clampLike(d, hoseClamp(d, 0.034), P_AIRBOX_OUT, path[1], M.steel()))
@@ -498,9 +500,9 @@ registerProcedural('airbox_v2', (d) => {
 
 registerProcedural('air_filter_v2', (d) => {
   // 大片平板濾芯：橡膠框 + 摺紙
-  const g = grp(mesh(rbox(d, 0.2, 0.012, 0.66, 0.004), M.rubber(), 0, -0.012, 0))
+  const g = grp(mesh(rbox(d, 0.15, 0.012, 0.58, 0.004), M.rubber(), 0, -0.012, 0))
   const n = d === 'low' ? 16 : 48
-  for (let i = 0; i < n; i++) g.add(mesh(new THREE.BoxGeometry(0.18, 0.03, 0.004), M.filter(), 0, 0.006, -0.31 + (i / (n - 1)) * 0.62))
+  for (let i = 0; i < n; i++) g.add(mesh(new THREE.BoxGeometry(0.135, 0.03, 0.004), M.filter(), 0, 0.006, -0.272 + (i / (n - 1)) * 0.544))
   return g
 })
 

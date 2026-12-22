@@ -505,10 +505,7 @@ registerProcedural('body_shell_v2', (d) => {
   // 防火牆與通風槽：引擎室和座艙的隔板（拆下引擎蓋時看得到）
   g.add(mesh(rbox(d, 0.02, 0.36, 1.4, 0.01), M.blackPlastic(), 0.6, 0.8, 0))
   g.add(mesh(rbox(d, 0.2, 0.02, 1.4, 0.01), M.blackPlastic(), 0.7, 0.99, 0))
-  // 前避震塔：避震器上座坐在上面
-  for (const side of [1, -1]) {
-    g.add(mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.2, d === 'low' ? 10 : 24), M.paint(), 1.5, 0.82, 0.66 * side))
-  }
+  // 前避震塔、縱樑在 body.inner_structure（Blender 模型，scripts/blender/build_bay.py）
   // 尾燈外側那段（在葉子板上，L 形外側較高）
   for (const side of [1, -1] as const) {
     const T = TAILL.body

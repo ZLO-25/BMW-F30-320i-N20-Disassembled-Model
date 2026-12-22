@@ -73,7 +73,7 @@ maintenance/*.json  保養項目，引用 procedure（一鍵跳到 3D 導覽）
   "level": 2,                          // 0=整車 1=總成 2=次總成 3=零件（P2 起）。這是「語意層級」，
                                        //    不等於樹的深度：子件可以和父件同級，但不能比父件更上層
   "name": { "zh": "正時鏈", "en": "Timing Chain" },
-  "modelRef": "procedural:chain_v1",   // 或 "glb:/models/xxx.glb#node"
+  "modelRef": "procedural:chain_v1",   // 或 "glb:/models/xxx.glb#node"；"glb:/models/xxx.lod.glb#node" = 依畫質載入 xxx.high / .mid / .low.glb
   "position": { "x": 0, "y": 0, "z": 0 },        // 相對父件，單位公尺
   "rotation": { "x": 0, "y": 0, "z": 0 },        // 🆕 角度（度）
   "explodeDir": { "x": 0, "y": 0, "z": -1 },     // 🆕 爆炸圖時往哪個方向移

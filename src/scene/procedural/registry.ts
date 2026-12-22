@@ -53,12 +53,14 @@ export const PAINTS = {
 } as const
 export type PaintKey = keyof typeof PAINTS
 let paintKey: PaintKey = 'zl_white'
+/** 引擎室裡的鈑金：同一個車色，但沒有亮光清漆、也比較舊，所以暗一點、霧一點（ZL 引擎室照片） */
+const INNER_PAINT = { shade: 0.5, roughness: 0.55 }
 export function applyPaint(key: PaintKey, root?: THREE.Object3D) {
   paintKey = key
   const p = PAINTS[key]
   root?.traverse(o => {
     const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined
-    if (m && !Array.isArray(m) && m.userData?.paint) { m.color.setHex(p.color); m.metalness = p.metalness; m.roughness = p.roughness }
+    if (m && !Array.isArray(m) && m.userData?.paint) { m.color.setHex(p.color); m.metalness = p.metalness; m.roughness = p.roughness; if (m.userData.paintInner) { m.color.multiplyScalar(INNER_PAINT.shade); m.roughness = INNER_PAINT.roughness } }
   })
 }
 
@@ -133,6 +135,13 @@ export const M = {
     const p = PAINTS[paintKey]
     const m = new THREE.MeshPhysicalMaterial({ color: p.color, metalness: p.metalness, roughness: p.roughness, clearcoat: 1, clearcoatRoughness: 0.08 })
     m.userData.paint = true
+    return m
+  },
+  paintInner: () => {
+    const p = PAINTS[paintKey]
+    const m = new THREE.MeshPhysicalMaterial({ color: p.color, metalness: p.metalness, roughness: INNER_PAINT.roughness, clearcoat: 0.15, clearcoatRoughness: 0.4 })
+    m.color.multiplyScalar(INNER_PAINT.shade)
+    m.userData.paint = m.userData.paintInner = true
     return m
   },
   orange: () => mat(0xd9731a, { metalness: 0, roughness: 0.5 }),
