@@ -23,11 +23,11 @@ import bpy, bmesh
 MATS.update({
     'paint_body': ((.80, .80, .78), .3, 0), 'gloss_black': ((.006, .006, .007), .12, 0), 'glass_tint': ((.012, .014, .016), .04, 0),
     'trim_satin': ((.55, .56, .57), .28, 1), 'lamp_lens': ((.10, .11, .12), .03, 0), 'lamp_bezel': ((.055, .055, .06), .35, .3), 'lamp_mirror': ((.62, .63, .65), .16, 1),
-    'lamp_ring': ((.70, .73, .78), .2, 0), 'lamp_glass': ((.02, .025, .035), .02, .2), 'lamp_amber': ((.42, .10, .008), .25, 0),
+    'lamp_ring': ((.42, .44, .47), .2, 0), 'lamp_glass': ((.02, .025, .035), .02, .2), 'lamp_amber': ((.42, .10, .008), .25, 0),
     'tail_red': ((.17, .003, .006), .06, 0), 'tail_glow': ((.62, .010, .012), .15, 0), 'tail_dark': ((.045, .002, .004), .1, 0), 'tail_clear': ((.55, .5, .5), .1, .4),
     'reflector_red': ((.42, .008, .012), .15, 0), 'plate_blank': ((.86, .87, .88), .4, 0), 'badge_seat': ((.10, .10, .11), .25, .6),
 })
-EMIT = {'lamp_ring': ((.8, .9, 1.), .10), 'tail_glow': ((1., .01, .01), .12)}
+EMIT = {'lamp_ring': ((.8, .9, 1.), .04), 'tail_glow': ((1., .01, .01), .12)}
 ALPHA.update({'lamp_lens': .16})
 CV = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'body_curves.json')))
 uy = lambda n: np.array(CV[n]['uy']); p3 = lambda n: np.array(CV[n]['p']); L = PL.L
@@ -57,11 +57,11 @@ def clip(m, f):
         V = np.vstack([m.V, m.V[lo] * (1 - t) + m.V[hi] * t]); N = np.vstack([m.N, nrm(m.N[lo] * (1 - t) + m.N[hi] * t)]); A = {q: np.r_[v, v[lo] * (1 - t[:, 0]) + v[hi] * t[:, 0]] for q, v in m.A.items()}
         out += [np.stack([a, i1, i2], 1)[one], np.stack([i1, b, c], 1)[~one], np.stack([i1, c, i2], 1)[~one]]; m = Me(V, N, m.F, A)
     return compact(Me(m.V, m.N, np.vstack(out), m.A))
-def refine(m, fn, l, times=6):
-    """線（fn = 到線的距離）經過的地方，把邊切到 l 以下，縫比格子窄時才切得乾淨。共用邊同時切，不留裂縫"""
+def refine(m, fn, size, times=6):
+    """線（fn = 到線的距離）經過的地方，把邊切到 size 以下，縫比格子窄時才切得乾淨。共用邊同時切，不留裂縫"""
     for _ in range(times):
         n = len(m.V); dist = np.abs(fn(m.A['u'], m.A['y'], m.V[:, 0])); e = np.stack([m.F[:, [0, 1]], m.F[:, [1, 2]], m.F[:, [2, 0]]], 1); lo, hi = e.min(2), e.max(2); key = lo * n + hi; uq, inv = np.unique(key, return_inverse=True); inv = inv.reshape(-1, 3)
-        a, b = uq // n, uq % n; ln = np.linalg.norm(m.V[a] - m.V[b], axis=1); sp = (ln > l) & (np.minimum(dist[a], dist[b]) < .6 * ln + .001); idx = np.full(len(uq), -1); idx[sp] = n + np.arange(sp.sum()); a, b = a[sp], b[sp]
+        a, b = uq // n, uq % n; ln = np.linalg.norm(m.V[a] - m.V[b], axis=1); sp = (ln > size) & (np.minimum(dist[a], dist[b]) < .6 * ln + .001); idx = np.full(len(uq), -1); idx[sp] = n + np.arange(sp.sum()); a, b = a[sp], b[sp]
         if not sp.any(): break
         V = np.vstack([m.V, (m.V[a] + m.V[b]) / 2]); N = np.vstack([m.N, nrm(m.N[a] + m.N[b])]); A = {k: np.r_[v, (v[a] + v[b]) / 2] for k, v in m.A.items()}
         M = idx[inv]; c = (M >= 0).sum(1); F = [m.F[c == 0]]; f, q = m.F[c == 3], M[c == 3]; F += [np.stack([f[:, 0], q[:, 0], q[:, 2]], 1), np.stack([q[:, 0], f[:, 1], q[:, 1]], 1), np.stack([q[:, 2], q[:, 1], f[:, 2]], 1), q]
@@ -161,11 +161,12 @@ sm = lambda P, r=.012: smooth(P, r, 5)
 hl = np.vstack([[UA(1.809, .813), .696], [UA(1.864, .776), .712], [UA(1.903, .739), .722], [UA(1.94, .702), .735], [UA(1.985, .665), .735], [UA(2.030, .616), .715], uy('headlamp')[6:]])
 HLB = hl; _u = np.linspace(UA(2.19, .48), UA(1.80, .82), 160); _k = RING.knots(_u)
 # 頭燈：上緣貼著引擎蓋的縫走（兩者之間留 1.5 mm，加上引擎蓋自己的縫約 4 mm）
-_t = np.linspace(hl[0, 0], hl[8, 0], 60); HL = np.vstack([np.stack([_t, np.minimum(np.interp(_t, hl[8::-1, 0], hl[8::-1, 1]), np.interp(_t, _u, _k[:, 8, 1], left=9, right=9) - .0015)], 1), hl[9:]])
+_t = np.linspace(hl[0, 0], hl[8, 0], 60); _r = np.interp(_t, hl[8::-1, 0], hl[8::-1, 1]); _h = np.interp(_t, _u, _k[:, 8, 1], left=9, right=9); _d = _h - _r
+_d = np.where(_d > .016, _d, np.interp(_d, [.007, .016], [.0015, .016])); HL = np.vstack([np.stack([_t, _h - _d], 1), hl[9:]])      # 差距小的地方收到 1.5 mm，兩端慢慢張開成尖角
 def _hood(u): return np.interp(u, _u, _k[:, 8, 1], left=9, right=9)
 def sliver(u, y):
-    """頭燈上緣和引擎蓋之間不到 6 mm 的葉子板尖角：整段拿掉，否則尖端會變成鋸齒"""
-    top = np.interp(u, HL[59::-1, 0], HL[59::-1, 1], left=-9, right=-9); return np.where((_hood(u) - top < .006) & (y > top - .004), -1., 1.)
+    """頭燈上緣和引擎蓋之間不到 2.5 mm 的葉子板尖角：拿掉，否則尖端會變成鋸齒"""
+    top = np.interp(u, HL[59::-1, 0], HL[59::-1, 1], left=-9, right=-9); return np.where(y > top - .004, np.clip(_hood(u) - top - .0025, -.01, .01), .01)
 KID = sm(uy('kidney'), .012); LINK = uy('link')
 SHO = np.vstack([uy('shoulder'), [UA(2.181, .165), .197]])
 REG1 = np.vstack([SHO, [SHO[-1, 0], .05], [SHO[0, 0] + .30, .05], [SHO[0, 0] + .30, .58]])
@@ -269,7 +270,7 @@ class Body(Bay):
         for n, (c, k) in EMIT.items():
             if n in self.m: b = self.m[n].node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = k
     def panel(self, pid, m, both=True, **k):
-        w = []; self.put(pid, 'paint_body', flange(tidy(m, self.lod(.0042, .009, .020)), wall=w, **k), None, both)
+        w = []; self.put(pid, 'paint_body', flange(tidy(m, self.lod(.0070, .012, .024)), wall=w, **k), None, both)
         if not w: return
         # 縫的直立面不減面（細長條減面會拉出尖刺）。葉子板貼著引擎蓋的那一段是烤漆，不是黑的
         q = w[0]; c = q.V[q.F].mean(1); on = (pid == 'body.shell') & (c[:, 0] > .97) & (c[:, 0] < 1.80) & (np.abs(np.abs(c[:, 2]) - np.interp(c[:, 0], hb[::-1, 0], hb[::-1, 2])) < .025) & (c[:, 1] > np.interp(c[:, 0], hb[::-1, 0], hb[::-1, 1]) - .03)
@@ -291,7 +292,7 @@ class Body(Bay):
     def side(self, x0=.985, x1=-1.965, h=None):
         hu = h or self.h * 2.6; h = h or self.h; u = np.linspace(U(x0), UE, int((x0 - x1) / hu)); P = SIDE.ev(u, [int(.10 / h) + 1, int(.24 / h) + 1, int(.10 / h) + 1], 1, 4); W_ = np.zeros(P.shape[:2]); W_[:, 0] = 1; return grid(P, u=np.repeat(u[:, None], P.shape[1], 1), y=P[..., 1], weld=W_)
     def patch(self, name, inset=0., h=None, grow=0.):
-        f, B = DOM[name]; hx = h or self.h * 2.6; h = h or self.h * 1.15; B = B[:, [0, 2]]; P = np.vstack([B, (B * [1, -1])[::-1]]); x = np.arange(B[:, 0].min() - 2 * hx, B[:, 0].max() + 2 * hx, hx); z = np.arange(0, B[:, 1].max() + 2 * h, h)
+        f, B = DOM[name]; hx = h or self.h * 2.8; h = h or self.h * .85; B = B[:, [0, 2]]; P = np.vstack([B, (B * [1, -1])[::-1]]); x = np.arange(B[:, 0].min() - 2 * hx, B[:, 0].max() + 2 * hx, hx); z = np.arange(0, B[:, 1].max() + 2 * h, h)[::-1]      # z 由外往內：格子的對角線剛好順著引擎蓋折線的方向，折線才不會鋸齒
         X, Z = np.meshgrid(x, z, indexing='ij'); Y = np.empty_like(X)
         for i in range(0, len(x), 40): Y[i:i + 40] = f(X[i:i + 40], Z[i:i + 40])
         m = grid(np.stack([X, Y, Z], -1)); m.N *= np.sign(m.N[:, 1:2]); a = m.V[m.F]; 
@@ -328,14 +329,14 @@ def panels(B):
     def cut(m, fn): m = refine(m, fn, fine); return clip(m, fn(m.A['u'], m.A['y'], m.V[:, 0]))
     m = cut(m, lambda u, y, x: paint_low(u, y))
     m = cut(m, lambda u, y, x: np.where(np.abs(x - 1.5) < .6, -arch(x, y, ARF), 1)); m = cut(m, lambda u, y, x: np.where(np.abs(x + 1.31) < .6, -arch(x, y, ARR), 1))
-    for P in (HLB, LINK): m = cut(m, lambda u, y, x: np.where(u < U(1.6), -sdf(P, u, y) - .0015, 1))
+    for P in (HL, LINK): m = cut(m, lambda u, y, x: np.where(u < U(1.6), -sdf(P, u, y) - .0015, 1))
     m = cut(m, lambda u, y, x: np.where(u < U(1.6), sliver(u, y), 1.))
     m = cut(m, lambda u, y, x: np.where(u < 1, -sdf(KID, u, y) - .001, 1)); m = cut(m, lambda u, y, x: np.where(u < 1, -sdf(CEN, u, y), 1)); m = cut(m, lambda u, y, x: np.where(u < U(1.7), -sdf(SINT, u, y), 1))
     for P in (TLO, TLI): m = cut(m, lambda u, y, x: np.where(u > U(-1.7), -sdf(P, u, y) - .0015, 1))
     dD = [dense(p3(n)[:, :2], 5) for n in ('doorF', 'doorB', 'doorR')]; dD[0] = np.vstack([[.772, .925], dD[0]]); dD[1] = np.vstack([[-.222, .99], dD[1]]); dD[2] = np.vstack([[-1.262, 1.03], dD[2]]); sill = p3('sill')[:, :2]
     side = lambda x: (x < 1.3) & (x > -1.6)
     hi = B.d == 'high'                               # high 切出真的縫；mid / low 在表面畫細線
-    seam = lambda m, fn: (lambda q: clip(q, fn(q.A['u'], q.A['y'], q.V[:, 0]) - g))(refine(m, fn, .0065)) if hi else m
+    seam = lambda m, fn: (lambda q: clip(q, fn(q.A['u'], q.A['y'], q.V[:, 0]) - g))(refine(m, fn, .0042)) if hi else m
     for P in dD + [sill]: m = seam(m, lambda u, y, x: np.where(side(x) & (np.hypot(*(np.stack([x, y]) - P.mean(0)[:, None])) < 1.4), pdist(P, x, y), 1))
     fseam = np.vstack([FS, FS[-1] + (FS[-1] - FS[0]) * .4]); m = seam(m, lambda u, y, x: np.where(np.abs(x - 1.75) < .25, pdist(fseam, u, y), 1))
     rs = np.vstack([RB[0] - (RB[1] - RB[0]) * .3, RB, TLO[np.argmin(np.hypot(*(TLO - RB[-1]).T))]]); tr = np.vstack([[TRK[0, 0], 1.2], TRK, [L + .1, TRK[-1, 1]]])
@@ -368,7 +369,7 @@ def panels(B):
     # ── 車側上半 ──
     DLO = sm(p3('dlo')[:, :2], .02); X = s.V[:, 0]; s.A['d'] = sdf(DLO, X, s.A['y']); s.A['e'] = np.minimum(1, 1.)*np.ones(len(X))
     tp = clip(s, -s.A['d']); hs = p3('dlo')[:, :2]
-    for P in ([[-.222, .99], [-.218, .965]], [[-1.262, 1.03], [-1.25, 1.00]]): fn = lambda u, y, x: pdist(np.array(P), x, y); tp = refine(tp, fn, .0065) if hi else tp; tp = clip(tp, fn(0, tp.A['y'], tp.V[:, 0]) - g) if hi else tp
+    for P in ([[-.222, .99], [-.218, .965]], [[-1.262, 1.03], [-1.25, 1.00]]): fn = lambda u, y, x: pdist(np.array(P), x, y); tp = refine(tp, fn, .0042) if hi else tp; tp = clip(tp, fn(0, tp.A['y'], tp.V[:, 0]) - g) if hi else tp
     B.panel('body.shell', tp, depth=.010)
     st = B.lod(.012, .025, .07); B.band('body.shell', 'trim_satin', DLO, [(-.0005, -.004), (.0002, .0008), (.0022, .0022), (.0065, .0022), (.0085, .0008), (.0088, -.004)] if B.d != 'low' else [(0, .001), (.009, .001)], B.side_at, st)
     B.band('body.shell', 'gloss_black', DLO, [(.0088, -.002), (.0095, .0002), (.018, .0002), (.0205, -.0045)] if B.d != 'low' else [(.009, 0), (.021, -.004)], B.side_at, st)
@@ -410,7 +411,7 @@ def lamps(B):
         u0 = UA(px[0], px[2]); (P,), (N,) = B.at(u0, px[1] - .008); ax = nrm(np.array([1., .0, .28])); up_ = np.array([0, 1., 0]); sx = nrm(np.cross(up_, ax)); c = P - N * .036
         a = np.linspace(0, 2 * np.pi, B.lod(48, 28, 14), endpoint=False); ys = np.sin(a); ys = np.where(ys < -.72, -.72 + (ys + .72) * .12, ys)   # 底部切平的光圈
         O = lambda q, dz: c + ax * dz + sx * (np.cos(a) * q)[:, None] + up_ * (ys * q)[:, None]
-        B.put(pid, 'lamp_ring', tube(O(r, .012), .0030, B.lod(10, 7, 4), closed=True, up=ax))
+        B.put(pid, 'lamp_ring', tube(O(r, .012), .0026, B.lod(10, 7, 4), closed=True, up=ax))
         cup = np.stack([O(r * .96, .010), O(r * .80, -.012), O(r * .72, -.016)]); F = loft(cup, cap=False); B.put(pid, 'lamp_mirror', F)
         f = np.linspace(0, np.pi / 2, 7); D = np.stack([c + ax * (-.014 + .022 * np.sin(t)) + sx * (np.cos(a) * r * .72 * np.cos(t))[:, None] + up_ * (np.sin(a) * r * .72 * np.cos(t))[:, None] for t in f[:-1]]); B.put(pid, 'lamp_glass', loft(D))
         rim2 = np.stack([O(r * 1.16, .004), O(r * 1.06, .010), O(r * 1.06, -.02)]); B.put(pid, 'lamp_bezel', loft(rim2, cap=False))
