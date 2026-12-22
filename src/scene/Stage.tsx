@@ -131,9 +131,10 @@ export function StageFloor({ shadows, colors }: { shadows: boolean; colors: { ce
   const whole = useWholeCar()   // 整車時影子已經烘在貼圖裡，地面不再疊平行光的硬影子
   const concrete = useMemo(() => concreteMaterial(FLOOR_R), [])
   useEffect(() => () => { concrete.map?.dispose(); concrete.roughnessMap?.dispose(); concrete.dispose() }, [concrete])
+  // 兩種地板要有不同的 key：不然切換時 React 會沿用同一個 mesh，材質變成預設的白色
   if (stage === 'workshop') {
     return (
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow={shadows && !whole} material={concrete} renderOrder={-5}>
+      <mesh key="concrete" rotation={[-Math.PI / 2, 0, 0]} receiveShadow={shadows && !whole} material={concrete} renderOrder={-5}>
         <circleGeometry args={[FLOOR_R, 64]} />
       </mesh>
     )
@@ -141,7 +142,7 @@ export function StageFloor({ shadows, colors }: { shadows: boolean; colors: { ce
   return (
     <>
       {shadows && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0005, 0]} receiveShadow>
+        <mesh key="shadow" rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0005, 0]} receiveShadow>
           <planeGeometry args={[12, 12]} />
           <shadowMaterial opacity={0.35} />
         </mesh>

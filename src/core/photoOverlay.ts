@@ -19,13 +19,13 @@
 /** 全片幅（36 × 24 mm）對角線的一半，單位 mm */
 const HALF_DIAG_35 = Math.hypot(36, 24) / 2
 
-/** 車身外形（與 bodyShell 的 BODY_X、規格一致；bodyShell.test.ts 會互相檢查） */
+/** 車身外形（與規格、Blender 車身一致；src/scene/bodyModels.test.ts 會互相檢查） */
 export const CAR = {
   /** 前軸 1.5 + 前懸 0.79 到 後軸 −1.31 − 後懸 1.044（官方前後懸，bmw_press_f30_us_2017） */
   length: 4.644,
   width: 1.811,
   height: 1.429,
-  /** 車身前後中點的 X（BODY_X.front = 2.29、BODY_X.rear = −2.354） */
+  /** 車身前後中點的 X（車頭 2.29、車尾 −2.354） */
   centerX: (2.29 + -2.354) / 2,
 } as const
 

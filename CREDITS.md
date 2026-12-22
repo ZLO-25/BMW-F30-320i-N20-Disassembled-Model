@@ -4,12 +4,18 @@
 
 ## 3D 模型
 
-目前沒有使用任何外部模型。零件是程式化建模（procedural），引擎室外觀件（`public/models/bay.*.glb`）是本專案用 Blender 自己建的，原始檔是 `scripts/blender/build_bay.py`。
+目前沒有使用任何外部模型。零件是程式化建模（procedural），引擎室外觀件、車身、輪子（`public/models/bay.*.glb`、`body.*.glb`、`wheel.*.glb`）是本專案用 Blender 自己建的，原始檔在 `scripts/blender/`。車身是照車主自己拍的照片描線做的示意模型，不是原廠數據，也沒有放任何廠牌標誌。
 候選清單見 `docs/MODEL_SOURCES.md`。
 
 | 模型 | 作者 | 授權 | 網址 | 用途 |
 |---|---|---|---|---|
 | （尚無） | | | | |
+
+## 環境照片
+
+| 檔案 | 作者 | 授權 | 網址 | 用途 |
+|---|---|---|---|---|
+| `public/env/warehouse.exr`、`warehouse_bg.webp` | Poly Haven（經 npm `@pmndrs/assets` 的 `warehouse.exr`） | CC0 | https://polyhaven.com/hdris | 車漆與玻璃的反射、環境光、背景；亮度與背景由 `scripts/blender/make_backdrop.py` 調整過 |
 
 ## 聲音
 
