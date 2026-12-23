@@ -13,7 +13,7 @@ import { bootDone } from '../boot'
 import { redraw, tickRedraw } from './redraw'
 import { OverlayCamera, DEFAULT_FOV } from './OverlayCamera'
 import { useOverlayStore, overlayCamera } from '../store/useOverlayStore'
-import { WorkshopEnvironment, StageFloor, SoftContactShadows, WorkLight, PaintSync, STUDIO_COLORS } from './Stage'
+import { WorkshopEnvironment, KeyLight, StageFloor, BakedGroundShadow, UnderbodyShade, SoftContactShadows, WorkLight, PaintSync, STUDIO_COLORS } from './Stage'
 import { Governor, profileFor } from '../core/quality'
 
 /** E3：後處理（N8AO、postprocessing 約 100 KB gzip）延遲載入；L0／L1 完全用不到就不下載。分包規則見 vite.config.ts */
@@ -201,6 +201,9 @@ function FirstFrame() {
   return null
 }
 
+/** 光幾乎都來自環境照片；平行光只負責零件之間的小陰影 */
+const ENV_INTENSITY = 0.95
+
 export function Scene({ data }: { data: DataBundle }) {
   const controls = useRef<OrbitControlsImpl>(null)
   const registry = useMemo(() => new Map<string, THREE.Object3D>(), [])
@@ -239,13 +242,11 @@ export function Scene({ data }: { data: DataBundle }) {
       <InvalidateOnStore />
       <RedrawDriver shadows={shadows} />
       <QualityGovernor />
-      <WorkshopEnvironment intensity={detail === 'high' ? 1 : 0.9} bg={bg.bg} />
-      <hemisphereLight intensity={0.35} groundColor="#1a1a1a" />
-      <directionalLight key={profile.shadowMap} position={[4, 6, 3]} intensity={2.2} castShadow={shadows}
-        shadow-mapSize={[profile.shadowMap || 1024, profile.shadowMap || 1024]} shadow-bias={-0.0004} shadow-normalBias={0.01}
-        shadow-camera-left={-2.5} shadow-camera-right={2.5} shadow-camera-top={2.5} shadow-camera-bottom={-2.5} shadow-camera-near={1} shadow-camera-far={16} />
-      <directionalLight position={[-3, 2.5, -4]} intensity={0.6} />
+      <WorkshopEnvironment intensity={ENV_INTENSITY} bg={bg.bg} />
+      <KeyLight shadows={shadows} size={profile.shadowMap} />
       <StageFloor shadows={shadows} colors={bg} />
+      <BakedGroundShadow />
+      <UnderbodyShade rebuild={detail} />
       <SoftContactShadows resolution={profile.contact} />
       <WorkLight />
       <PaintSync />

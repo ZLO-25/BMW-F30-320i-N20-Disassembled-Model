@@ -248,7 +248,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   hoveredId: null,
   expanded: new Set<string>(['car.root', 'eng.assembly', 'eng.head.cylinder_head']),
   search: '',
-  bodyMode: 'xray',
+  bodyMode: 'solid',
   drawerOpen: true,
   drawerTab: 'tree',
   drawerHeight: Number(safeGet('n20.drawerH')) || 0,

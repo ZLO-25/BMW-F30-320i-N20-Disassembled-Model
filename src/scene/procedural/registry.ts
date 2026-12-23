@@ -53,6 +53,11 @@ export const PAINTS = {
 } as const
 export type PaintKey = keyof typeof PAINTS
 let paintKey: PaintKey = 'zl_white'
+/** 車身頂點顏色的倍率，和 scripts/blender/body_light.py 的 GAIN 一樣 */
+const LIGHT_GAIN = 1.5
+/** 明暗對比：畫面的色調映射（ACES）會把白漆的亮部壓平，朝天面和側面看起來一樣白，所以先把對比加回來（對照實車照片調的） */
+const LIGHT_CONTRAST = 1.3
+const LIGHT_WHITE = 1.15   // 朝天面的亮度：在這個亮度不變，比它暗的面再壓暗一點
 /** 引擎室裡的鈑金：同一個車色，但沒有亮光清漆、也比較舊，所以暗一點、霧一點（ZL 引擎室照片） */
 const INNER_PAINT = { shade: 0.5, roughness: 0.55 }
 export function applyPaint(key: PaintKey, root?: THREE.Object3D) {
@@ -133,8 +138,27 @@ export const M = {
   dark: () => mat(0x0c0d0f, { metalness: 0, roughness: 0.9 }),
   paint: () => {
     const p = PAINTS[paintKey]
-    const m = new THREE.MeshPhysicalMaterial({ color: p.color, metalness: p.metalness, roughness: p.roughness, clearcoat: 1, clearcoatRoughness: 0.08 })
+    const m = new THREE.MeshPhysicalMaterial({ color: p.color, metalness: p.metalness, roughness: p.roughness, clearcoat: 1, clearcoatRoughness: 0.07 })
+    m.shadowSide = THREE.DoubleSide   // 車皮是一層薄殼：正反面都要擋光，不然車底會透光
     m.userData.paint = true
+    return m
+  },
+  /** 車身外觀的烤漆：頂點顏色存了 Blender 算好的光（body_light.py），所以縫邊、後視鏡下方、輪拱邊會自然變暗 */
+  paintLit: () => {
+    const m = M.paint()
+    m.vertexColors = true
+    m.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb *= ${LIGHT_GAIN.toFixed(2)};`)
+        // 照不到光的地方也不該有亮亮的天空反射
+        .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+  float litSpec = smoothstep(0.0, 0.7, vColor.r * ${LIGHT_GAIN.toFixed(2)});
+  reflectedLight.indirectSpecular *= litSpec;
+  clearcoatSpecularIndirect *= litSpec;
+  float litE = dot(reflectedLight.indirectDiffuse, vec3(1.0)) / max(dot(material.diffuseColor, vec3(1.0)), 1e-4) * vColor.r * ${LIGHT_GAIN.toFixed(2)};
+  reflectedLight.indirectDiffuse *= pow(clamp(litE / ${LIGHT_WHITE.toFixed(2)}, 0.05, 1.0), ${(LIGHT_CONTRAST - 1).toFixed(2)});`)
+    }
+    m.customProgramCacheKey = () => 'paint-lit'
     return m
   },
   paintInner: () => {
@@ -144,6 +168,12 @@ export const M = {
     m.userData.paint = m.userData.paintInner = true
     return m
   },
+  /** 隔熱紙很深的車窗：幾乎看不進去，主要看到的是反射 */
+  tintGlass: () => new THREE.MeshPhysicalMaterial({ color: 0x07090b, metalness: 0, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02 }),
+  /** 亮黑飾板（水箱罩、窗框、B 柱） */
+  pianoBlack: () => new THREE.MeshPhysicalMaterial({ color: 0x08090a, metalness: 0, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
+  /** 透明燈殼：本身是黑的、用加法疊上去，所以只看得到表面反光，不會像蒙一層白霧 */
+  lampLens: () => new THREE.MeshPhysicalMaterial({ color: 0x000000, metalness: 0, roughness: 0.04, specularIntensity: 0.6, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
   orange: () => mat(0xd9731a, { metalness: 0, roughness: 0.5 }),
 }
 

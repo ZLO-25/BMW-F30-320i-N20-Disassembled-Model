@@ -1,4 +1,4 @@
-import { EffectComposer, N8AO, ToneMapping, Bloom } from '@react-three/postprocessing'
+import { EffectComposer, N8AO, SMAA, ToneMapping, Bloom } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import type { QualityProfile } from '../core/quality'
 
@@ -12,6 +12,9 @@ export function PostFX({ profile }: { profile: QualityProfile }) {
       {/* R1：只有真的很亮的地方（燈管在鍍鉻、車漆上的反光）才會微微泛光，像相機拍到的那樣；只在 L5 */}
       {profile.bloom ? <Bloom luminanceThreshold={1.1} luminanceSmoothing={0.3} intensity={0.35} mipmapBlur radius={0.55} /> : null}
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      {/* 多重取樣（msaa）是在色調映射之前平均的：白漆比 1 亮，和黑縫平均後還是白的，細縫會斷成虛線、邊緣有鋸齒。
+          所以色調映射之後再做一次 SMAA，把邊緣磨順 */}
+      <SMAA />
     </EffectComposer>
   )
 }

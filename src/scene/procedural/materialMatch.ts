@@ -31,6 +31,16 @@ const NAME_RULES: [RegExp, Preset][] = [
   [/plast|pa66|pa6|pp-|nylon|abs/, 'blackPlastic'],
 ]
 
+/** 車身外觀（scripts/blender/build_body.py）專用：先比對，透明的也換 */
+const EXACT_RULES: [RegExp, Preset][] = [
+  [/^paint_body$/, 'paint'],
+  [/^glass_tint$/, 'tintGlass'],
+  [/^gloss_black$/, 'pianoBlack'],
+  [/^lamp_lens$/, 'lampLens'],
+]
+/** 燈具、飾條、車牌、輪圈、輪胎：GLB 自己的顏色就是要的，不要套金屬 / 塑膠的顆粒紋理 */
+const KEEP = /^(lamp|tail|reflector|trim|plate|badge|wheel|tyre)_/
+
 export interface MaterialInfo {
   name: string
   /** 線性色彩 0..1 */
@@ -48,8 +58,9 @@ const saturation = (c: MaterialInfo['color']) => {
 
 /** 回傳對應的 M.* 名稱；對不上就回傳 null（保留原材質）。純函式，有 Vitest。 */
 export function presetForMaterial(info: MaterialInfo): Preset | null {
-  if (info.transparent) return null // 玻璃、燈殼不要換
   const name = info.name.toLowerCase()
+  for (const [re, p] of EXACT_RULES) if (re.test(name)) return p
+  if (info.transparent || KEEP.test(name)) return null // 玻璃、燈殼不要換
   for (const [re, p] of NAME_RULES) if (re.test(name)) return p
   // 名稱看不出來：只處理「沒什麼顏色」的灰階材質，有顏色的（車漆、橘色標籤）保留
   // （很暗的顏色飽和度算出來不穩，接近黑色就當灰階）

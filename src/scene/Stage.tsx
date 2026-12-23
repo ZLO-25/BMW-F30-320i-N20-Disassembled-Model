@@ -2,15 +2,15 @@
  * R1 光與環境：讓零件像是放在真的修車廠裡。
  *
  *   ┌──────────── 修車廠環境（workshop.ts，載入時算一次）────────────┐
- *   │  日光燈管、捲門天光、工具櫃 ──► 金屬與車漆的反射、整體環境光      │
+ *   │  真實倉庫的全景照片（載入前先用程式畫的房間）──► 反射、環境光     │
  *   └───────────────────────────────────────────────────────────────┘
  *        │
- *        ├─ 背景：工作室模式 = 同一張環境圖（模糊、調暗）；簡潔模式 = 原本的深色
+ *        ├─ 背景：修車廠模式 = 同一張照片投影到四周；簡潔模式 = 原本的深色
  *        ├─ 地面：工作室模式 = 水泥地（有伸縮縫、油漬）；簡潔模式 = 原本的格線
  *        ├─ 接觸陰影：車底、輪胎下那圈柔和的暗影（high / mid）
  *        └─ 工作燈：鏡頭拉近時自動亮起，像技師拿手電筒照進引擎室
  *
- * 全部都不連網、不需要圖檔。low（弱手機）不掛接觸陰影。
+ * 圖檔都放在自己的網站（public/env/），不連外網。low（弱手機）不掛接觸陰影。
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -29,60 +29,120 @@ export const STUDIO_COLORS = {
 }
 
 /**
- * 環境光 + 背景。環境貼圖只在第一次算（PMREM 把小房間烘成一張反射圖），切換背景模式不會重算。
+ * B2：真實倉庫的全景照片（HDR，Poly Haven CC0，160 KB，放在自己的網站上）。
+ *   車漆映出的是真的燈管和鐵皮牆；同一張照片也投影到四周當背景。
+ * 檔案還沒下載完、或下載失敗時，用程式畫的小房間（workshop.ts），畫面不會是黑的。
  */
+const ENV_URL = `${import.meta.env.BASE_URL}env/warehouse.exr`
+/** 全景照片繞 Y 軸轉的角度；和 scripts/blender/bake_ground_shadow.py 的 TURN 要一樣，影子才對得上 */
+export const ENV_TURN = 0
+/** 照片拍攝高度（公尺）與投影半徑：決定背景的牆離車多遠 */
+const ENV_HEIGHT = 3.2, ENV_RADIUS = 36
+let photo: Promise<THREE.DataTexture> | null = null
+function loadPhoto() {
+  photo ??= import('three/examples/jsm/loaders/EXRLoader.js').then(m => new m.EXRLoader().loadAsync(ENV_URL)).then(t => {
+    const tex = t as THREE.DataTexture
+    // 壓縮留下的負值會在燈管旁邊變成黑邊：半精度浮點數最高位是正負號，負的一律歸零
+    const d = tex.image.data
+    if (d instanceof Uint16Array) for (let i = 0; i < d.length; i++) if (d[i] & 0x8000) d[i] = 0
+    tex.needsUpdate = true
+    tex.mapping = THREE.EquirectangularReflectionMapping
+    tex.minFilter = tex.magFilter = THREE.LinearFilter
+    return tex
+  })
+  photo.catch(() => { photo = null })
+  return photo
+}
+function usePhoto() {
+  const [tex, setTex] = useState<THREE.DataTexture | null>(null)
+  useEffect(() => {
+    let on = true
+    loadPhoto().then(t => { if (on) setTex(t) }, e => console.warn('[stage] 環境照片載入失敗，改用內建的修車廠', e))
+    return () => { on = false }
+  }, [])
+  return tex
+}
+
+/** 環境光 + 背景。反射用的貼圖只在載入時算一次，切換背景模式不會重算。 */
 export function WorkshopEnvironment({ intensity, bg }: { intensity: number; bg: string }) {
   const { gl, scene } = useThree()
   const stage = useAppStore(s => s.stage)
+  const tex = usePhoto()
   const [env, setEnv] = useState<THREE.Texture | null>(null)
   useEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl)
-    const room = buildWorkshop()
-    const tex = pmrem.fromScene(room, 0.02).texture
-    disposeWorkshop(room)
+    let out: THREE.Texture
+    if (tex) out = pmrem.fromEquirectangular(tex).texture
+    else {
+      const room = buildWorkshop()
+      out = pmrem.fromScene(room, 0.02).texture
+      disposeWorkshop(room)
+    }
     pmrem.dispose()
-    setEnv(tex)
-    return () => { tex.dispose() }
-  }, [gl])
+    setEnv(out)
+    return () => { out.dispose() }
+  }, [gl, tex])
   useEffect(() => {
     if (!env) return
     scene.environment = env
+    scene.environmentRotation.set(0, ENV_TURN, 0)
     scene.environmentIntensity = intensity
     redraw()
     return () => { scene.environment = null }
   }, [scene, env, intensity])
   useEffect(() => {
-    if (stage === 'workshop' && env) {
-      scene.background = env
-      scene.backgroundBlurriness = 0.45
-      scene.backgroundIntensity = 0.5
-    } else {
-      scene.background = new THREE.Color(bg)
-      scene.backgroundBlurriness = 0
-      scene.backgroundIntensity = 1
-    }
+    scene.background = new THREE.Color(stage === 'workshop' ? '#3a3a37' : bg)
     redraw()
-  }, [scene, env, stage, bg])
-  return null
+  }, [scene, stage, bg])
+  return stage === 'workshop' && tex ? <PhotoBackdrop /> : null
 }
 
-/** 地面：修車廠 = 水泥地（接收陰影）；簡潔 = 原本的格線 + 只畫陰影的透明地板 */
+/** 背景：把全景照片投影到地面 + 四周（遠處的牆、柱子、燈）。圖檔由 scripts/blender/make_backdrop.py 產生 */
+const BACKDROP_GAIN = 4   // = make_backdrop.py 的 WHITE
+function PhotoBackdrop() {
+  const [obj, setObj] = useState<THREE.Mesh | null>(null)
+  useEffect(() => {
+    let sky: THREE.Mesh | null = null, tex: THREE.Texture | null = null, on = true
+    Promise.all([
+      import('three/examples/jsm/objects/GroundedSkybox.js'),
+      new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}env/warehouse_bg.webp`),
+    ]).then(([{ GroundedSkybox }, t]) => {
+      if (!on) { t.dispose(); return }
+      t.colorSpace = THREE.SRGBColorSpace
+      t.wrapS = THREE.RepeatWrapping
+      tex = t
+      sky = new GroundedSkybox(t, ENV_HEIGHT, ENV_RADIUS, 48)
+      sky.position.y = ENV_HEIGHT - 0.02
+      sky.rotation.y = ENV_TURN
+      sky.renderOrder = -10
+      sky.raycast = () => {}
+      ;(sky.material as THREE.MeshBasicMaterial).color.setScalar(BACKDROP_GAIN)
+      setObj(sky)
+      redraw()
+    }, e => console.warn('[stage] 背景照片載入失敗，用單色背景', e))
+    return () => { on = false; sky?.geometry.dispose(); (sky?.material as THREE.Material | undefined)?.dispose(); tex?.dispose() }
+  }, [])
+  return obj ? <primitive object={obj} /> : null
+}
+
+/** 地面：修車廠 = 水泥地（近處清楚、遠處淡進照片裡的地面）；簡潔 = 原本的格線 + 只畫陰影的透明地板 */
 export function StageFloor({ shadows, colors }: { shadows: boolean; colors: { cell: string; section: string } }) {
   const stage = useAppStore(s => s.stage)
-  // 40 m × 40 m，貼圖每 3 m 重複一次（伸縮縫間距）
-  const concrete = useMemo(() => concreteMaterial(40 / 3), [])
+  const whole = useWholeCar()   // 整車時影子已經烘在貼圖裡，地面不再疊平行光的硬影子
+  const concrete = useMemo(() => concreteMaterial(FLOOR_R), [])
   useEffect(() => () => { concrete.map?.dispose(); concrete.roughnessMap?.dispose(); concrete.dispose() }, [concrete])
+  // 兩種地板要有不同的 key：不然切換時 React 會沿用同一個 mesh，材質變成預設的白色
   if (stage === 'workshop') {
     return (
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow={shadows} material={concrete}>
-        <planeGeometry args={[40, 40]} />
+      <mesh key="concrete" rotation={[-Math.PI / 2, 0, 0]} receiveShadow={shadows && !whole} material={concrete} renderOrder={-5}>
+        <circleGeometry args={[FLOOR_R, 64]} />
       </mesh>
     )
   }
   return (
     <>
       {shadows && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0005, 0]} receiveShadow>
+        <mesh key="shadow" rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0005, 0]} receiveShadow>
           <planeGeometry args={[12, 12]} />
           <shadowMaterial opacity={0.35} />
         </mesh>
@@ -90,6 +150,93 @@ export function StageFloor({ shadows, colors }: { shadows: boolean; colors: { ce
       <Grid args={[20, 20]} position={[0, 0.001, 0]} cellColor={colors.cell} sectionColor={colors.section} fadeDistance={16} infiniteGrid />
     </>
   )
+}
+const FLOOR_R = 8.5
+
+/**
+ * 車子完整、實體顯示時的地面陰影：Blender 用同一張倉庫照片當光源算好的（bake_ground_shadow.py）。
+ * 拆了零件、透視、爆炸圖時影子會不一樣，改用即時算的接觸陰影（SoftContactShadows）。
+ */
+const GROUND_SHADOW: [number, number] = [3.6, 2.2]
+export function useWholeCar(): boolean {
+  return useAppStore(s => s.bodyMode === 'solid' && s.explode === 0 && s.removedIds.size === 0 && Object.values(s.sysVis).every(v => v === 'show'))
+}
+/** 主光。整車時車身的明暗已經烘在模型裡（body_light.py），再加平行光會多一塊後視鏡的硬影子，所以關掉 */
+export function KeyLight({ shadows, size }: { shadows: boolean; size: number }) {
+  const whole = useWholeCar()
+  return (
+    <directionalLight key={size} position={[3, 7, 2.5]} intensity={whole ? 0 : 0.7} castShadow={shadows}
+      shadow-mapSize={[size || 1024, size || 1024]} shadow-bias={-0.0004} shadow-normalBias={0.01}
+      shadow-camera-left={-2.5} shadow-camera-right={2.5} shadow-camera-top={2.5} shadow-camera-bottom={-2.5} shadow-camera-near={1} shadow-camera-far={16} />
+  )
+}
+export function BakedGroundShadow() {
+  const whole = useWholeCar()
+  const [map, setMap] = useState<THREE.Texture | null>(null)
+  useEffect(() => {
+    if (!whole || map) return
+    let on = true
+    new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}env/ground_shadow.webp`, t => { if (on) { setMap(t); redraw() } else t.dispose() }, undefined, () => {})
+    return () => { on = false }
+  }, [whole, map])
+  useEffect(() => () => { map?.dispose() }, [map])
+  if (!whole || !map) return null
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]} renderOrder={-4} raycast={() => null}>
+      <planeGeometry args={[GROUND_SHADOW[0] * 2, GROUND_SHADOW[1] * 2]} />
+      <meshBasicMaterial map={map} transparent blending={THREE.MultiplyBlending} premultipliedAlpha toneMapped={false} depthWrite={false} />
+    </mesh>
+  )
+}
+
+/**
+ * 車子完整、實體顯示時，車底和輪拱裡的零件被車身擋著，實際上只照得到一點點光。
+ * 環境光不會自己算遮擋（車底的零件會亮得像在發光），所以這時把它們吃到的環境光調暗；
+ * 一打開引擎蓋、透視或拆零件就恢復。
+ */
+const UNDER_LIGHT = 0.16
+const BRAKE_LIGHT = 0.5    // 煞車碟盤、卡鉗從輻條縫看得到，沒有車底那麼暗
+export function UnderbodyShade({ rebuild }: { rebuild: string }) {
+  const scene = useThree(s => s.scene)
+  const whole = useWholeCar()
+  const variant = useAppStore(s => s.variant)
+  useEffect(() => {
+    if (!whole) return
+    const touched: { m: THREE.MeshStandardMaterial; k: number }[] = []
+    const dim = () => {
+      const env = scene.environment
+      if (!env) return
+      const walk = (o: THREE.Object3D, skip: boolean) => {
+        if (/^[a-z]+\.[a-z0-9_.]+$/.test(o.name)) skip = o.name.startsWith('body.') || o.name.startsWith('chs.wheel_')
+        const mm = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
+        if (!skip && partOf(o) && mm && !Array.isArray(mm) && typeof mm.metalness === 'number' && mm.envMap !== env) {
+          if (!mm.envMap) touched.push({ m: mm, k: mm.envMapIntensity })
+          mm.envMap = env; mm.envMapIntensity = /(^|\.)brk\.[fr]_(rotor|caliper)/.test(nameOf(o)) ? BRAKE_LIGHT : UNDER_LIGHT
+        }
+        for (const c of o.children) walk(c, skip)
+      }
+      walk(scene, false)
+      redraw()
+    }
+    dim()
+    const ids = [400, 1500, 4000].map(ms => setTimeout(dim, ms))   // GLB 與環境照片是後來才載入的
+    return () => {
+      ids.forEach(clearTimeout)
+      for (const { m, k } of touched) { m.envMap = null; m.envMapIntensity = k }
+      redraw()
+    }
+  }, [scene, whole, variant, rebuild])
+  return null
+}
+/** 這個 mesh 屬於哪個零件 */
+function nameOf(o: THREE.Object3D | null): string {
+  for (let q = o; q; q = q.parent) if (/^[a-z]+\.[a-z0-9_.]+$/.test(q.name)) return q.name
+  return ''
+}
+/** 往上找得到零件 id（car.root 底下）才算車子的零件；地面、背景不算 */
+function partOf(o: THREE.Object3D | null): boolean {
+  for (let q = o; q; q = q.parent) if (q.name === 'car.root') return true
+  return false
 }
 
 /**
@@ -114,7 +261,8 @@ export function SoftContactShadows({ resolution }: { resolution: 0 | 512 | 1024 
     const id = setTimeout(() => setTrigger(k => k + 1), SETTLE_MS)
     return () => clearTimeout(id)
   }, [removed, explode, sysVis, bodyMode, variant])
-  if (resolution === 0) return null
+  const whole = useWholeCar()
+  if (resolution === 0 || whole) return null
   return <ContactShadowPlane trigger={trigger} resolution={resolution} />
 }
 

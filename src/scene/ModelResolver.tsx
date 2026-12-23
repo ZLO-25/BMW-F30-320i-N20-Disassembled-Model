@@ -109,15 +109,16 @@ export function GlbObject({ url, node, onObject }: { url: string; node?: string;
     const cloned = (src ?? gltf.scene).clone(true)
     // U6：材質換成 App 的 M.* 預設（和程式化零件同一套質感）；對不上的才保留原材質。
     // 不論哪一種都是新的材質實例，才能單獨高亮。
-    const swap = (x: THREE.Material): THREE.Material => {
+    const swap = (x: THREE.Material, lit: boolean): THREE.Material => {
       const s = x as THREE.MeshStandardMaterial
       const preset = s.color ? presetForMaterial({ name: x.name, color: s.color, metalness: s.metalness ?? 0, transparent: x.transparent }) : null
-      return preset ? M[preset]() : x.clone()
+      return preset ? M[preset === 'paint' && lit ? 'paintLit' : preset]() : x.clone()
     }
     cloned.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
         const m = o as THREE.Mesh
-        m.material = Array.isArray(m.material) ? m.material.map(swap) : swap(m.material)
+        const lit = !!m.geometry.getAttribute('color')   // 車身烤漆帶著 Blender 算好的光
+        m.material = Array.isArray(m.material) ? m.material.map(x => swap(x, lit)) : swap(m.material, lit)
       }
     })
     return cloned

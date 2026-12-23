@@ -84,7 +84,7 @@ docs/            PLAN、DATA_SCHEMA、MODEL_SOURCES
 - 零件資料分檔：`data/parts/{car,engine,transmission,driveline,exhaust,chassis,brakes,steering,electrical}.json`，載入時依系統順序排序（loadData 的 ORDER），不是依檔名。
 - 底盤等產生器在 `src/scene/procedural/chassisParts.ts`；桿件一律沿 +X 畫，方向用資料的 `rotation`（gen 裡的 `arm()` 會從兩端座標算中點與角度）。
 - 左右對稱零件用同一個產生器，左側加 `rotation.y = 180`。
-- 輪子是獨立零件（`chs.wheel_*`），車殼產生器不再畫輪子。
+- 輪子是獨立零件（`chs.wheel_*`），車身模型不畫輪子。
 - 網址 `?quality=low|mid|high` 可強制畫質；Playwright 測試用 `mid` 才跑得動。
 - 新系統的零件加進來後，`npm test` 的「整車從外拆到內只剩 car.root 與 body.shell」會自動涵蓋。
 
@@ -154,7 +154,7 @@ docs/            PLAN、DATA_SCHEMA、MODEL_SOURCES
 - 進氣管路徑點 `P_AIRBOX_OUT` → `P_COMP_IN`，改空濾盒位置時兩端一起改。
 
 ## R3–R5 之後（車殼、引擎運轉、螺栓級拆裝，2026-11-12）
-- **車殼**（`bodyShell.ts`）：照 ZL 側面照 / 車尾照描的輪廓表 `PROFILE`（yTop / yBelt / yBot / hw / hs，X 由後往前），每隔幾公分取截面放樣成一張車皮，再用 `regionOf()` 切成 `shell / hood / fbumper / rbumper / trunk` 五塊。各塊零件的 `position` 必須等於 `ORIGIN`（產生器會減掉）。改輪廓只改 `PROFILE`，`bodyShell.test.ts` 會檢查長寬高對得上規格、引擎蓋高過避震器上座。
+- 車殼：B2 起改用 Blender 做（見「B2 之後」）；`bodyShell.ts` 已刪除。
 - 前避震器 `chs.front_strut_*` 降到 y 0.36（上座頂 0.94），避震塔在車殼裡；不要再把它們調高，會穿出引擎蓋。
 - 車色：`PAINTS`（registry.ts）+ store `paint`（localStorage `n20.paint.v1`），`M.paint()` 會帶 `userData.paint`，`PaintSync` 換色時直接改材質。預設是 ZL 實車的白（近似色，不是色號）。
 - **引擎運轉**：純邏輯在 `src/core/engineCycle.ts`（行程、點火順序、氣門開度、曲柄連桿，有測試）；動畫 `engine_running`（control `'rpm'`）在 `animations.ts` 的 `poseEngine()`。會動的節點：`piston_i` / `rod_i`（piston_rod_set）、`vi_i` / `ve_i`（valve_set）、`bal_0/1`（balance_shafts），其餘整個零件繞 X 轉。幾何常數在 `procedural/engineGeom.ts`，CYL_X 索引 3 = 1 缸（車頭）。
@@ -180,16 +180,14 @@ docs/            PLAN、DATA_SCHEMA、MODEL_SOURCES
 - 檢視工具 →「📷 實車照片疊圖」：純邏輯 `src/core/photoOverlay.ts`（焦距 → 視角、標準視角、讀 EXIF 35mm 等效焦距，有測試），狀態 `src/store/useOverlayStore.ts`（調整值存 localStorage `n20.overlay.v1`），介面 `src/ui/PhotoOverlay.tsx`（React.lazy），鏡頭 `src/scene/OverlayCamera.tsx`。
 - **照片只用 `URL.createObjectURL` 放在記憶體**，不上傳、不存 localStorage；ZL 的照片含車牌，仍然不能放進 repo（截圖也不行）。
 - 有照片且面板開著時，3D 鏡頭的視角 = 照片的視角（`cameraVfov(vfovFromFocal35(...), scale)`），只暫時隱藏照片時視角不變；關掉面板回到 42°。
-- `CAR`（photoOverlay.ts）是車身外形常數，要和 `bodyShell.ts` 的 `BODY_X` 一致，`bodyShell.test.ts` 會檢查。
+- `CAR`（photoOverlay.ts）是車身外形常數，要和 Blender 車身一致，`src/scene/bodyModels.test.ts` 會檢查。
 - 手機照片 EXIF 的焦距不一定可信：ZL 側面照記 24 mm，反推實際約 45 mm（裁切 / 變焦），而且畫面中心往下偏（`dy ≈ −23%`）。
-- **前後懸用官方值**（`bmw_press_f30_us_2017`）：前 790、後 1,044 mm，車長 4,643 mm。`bodyShell.ts` 的 `stretchX()` 把照片描的 X 換成官方比例；hw / hs（俯視輪廓）直接用最終座標寫，兩端是圓弧（車頭圓鼻、車尾兩角收 16 cm）。
-- 車頭車尾的燈、進氣口一律用 `endX(end, z)` / `endYaw(end, z)` 貼著弧面放，改 hw 之後不用逐一調位置。
+- **前後懸用官方值**（`bmw_press_f30_us_2017`）：前 790、後 1,044 mm，車長 4,643 mm。
+
 
 ## R7 之後（外觀：輪胎、車漆、燈具，2026-11-12，見 docs/R7_EXTERIOR_REPORT.md）
-- 輪子是 `wheel_v2`（`chassisParts.ts`）：225/45 R18 斷面旋轉輪胎 + 18 吋五組雙輻；輪面朝 +Z，所以**左側輪 `rotation.y = 180`**。輪子在零件內下移 1.5 cm 貼地（輪心 0.345 是照片量的）。
+- 輪子 B2 起是 Blender 模型（`scripts/blender/build_wheel.py`）；輪面朝 +Z，所以**左側輪 `rotation.y = 180`**。輪心 0.345 是照片量的，輪子在零件內下移貼地。
 - 白漆是素色漆：`PAINTS.zl_white` 金屬度 0（有金屬度會把暖色燈染成粉橘）。
-- 車頭 / 車尾斜面用 `rakeX(x, y)`（`bodyShell.ts`）：車皮頂點、燈具、水箱罩、下擾流都要經過它。新增貼在車頭車尾的東西時位置寫 `rakeX(endX(...) 或 surfX(...), y)`。
-- 頭燈尾燈用 `lampSkin()` 貼著車皮做（`surfX` 二分搜尋截面邊界）；外形常數 `HEAD` / `TAILL`。
 
 
 ## G 之後（手排換檔台，2026-11-14，見 docs/G_REPORT.md）
@@ -240,7 +238,27 @@ docs/            PLAN、DATA_SCHEMA、MODEL_SOURCES
 - `modelRef` 寫 `glb:/models/bay.lod.glb#<零件 id>`，載入器依畫質換成 high / mid / low。節點名稱 = 零件 id。
 - 腳本用整車座標寫，匯出時減掉零件原點（原點從 `data/parts/*.json` 讀）。**改 JSON 的 position 之後要重跑腳本**，不然零件會跟著移位。
 - 材質名稱對應 `materialMatch.ts`：`paint_inner` = 引擎室鈑金（跟著車色、較霧較暗），`dark`、`filter` 也有對應；`red_cap`、`label_yellow`、`tank_shell` 等保留 GLB 自己的顏色。
-- `body.inner_structure`（避震塔、縱樑）焊死、不可拆；避震塔不再由 `bodyShell.ts` 畫。
+- `body.inner_structure`（避震塔、縱樑）焊死、不可拆。
 - 新零件要低於引擎蓋內面約 2 公分（z=0：x 0.9 → 1.072、x 1.5 → 0.996、x 2.0 → 0.898）。
 - GLB 載入失敗時只少那個零件（`GlbBoundary`），App 不會掛掉。
 - 照片上左避震塔前方的黑色大盒子還沒做：用途沒有確認，不要憑猜測命名。
+
+## B2 之後（Blender 車身與輪子、真實環境光，2026-12-23，見 docs/B2_BODY_REPORT.md）
+- **車身**：`scripts/blender/build_body.py`（組裝）+ `body_surface.py`（曲面）+ `body_curves.json`（從 ZL 照片描的線）→ `public/models/body.{high,mid,low}.glb`，五個節點 `body.shell / hood / front_bumper / rear_bumper / trunk_lid`。**輪子**：`build_wheel.py` → `wheel.{high,mid,low}.glb`（`wheel_front` 225/45 R18、`wheel_rear` 255/40 R18）。改外形改 Python，不要手改 GLB。
+- 重做的順序（後面吃前面的結果）：
+
+```
+make_backdrop.py ─► build_body.py ─────► bake_ground_shadow.py ─► npm run models:pack ─► npm test
+（環境光照片）      （外形 + 把光算進      （地面陰影）             （壓縮）
+                     車漆的頂點顏色）
+```
+
+- **車漆的明暗烘在頂點顏色裡**（`body_light.py`）：`M.paintLit()` 用它乘上環境光，縫邊、後視鏡下方才會自然變暗。`GAIN`（Python）和 `LIGHT_GAIN`（registry.ts）要一樣。車漆格子不減面，頂點太少光會糊掉。`LIGHT_CONTRAST` 是補 ACES 把白漆壓平的對比，照實車照片調的。
+- 折線（肩線、腰線、霧燈框、保桿平台…）寫在 `CREASE`：線上和兩側各補一排頂點，法線由 `ring_disp` 的斜率直接算。新增折線要三件事一起做：描線、加進 `CREASE`、在 `ring_disp` 給高度。
+- 環境：`public/env/warehouse.exr`（反射與光，Poly Haven CC0）、`warehouse_bg.webp`（背景）、`ground_shadow.webp`（整車時的地面陰影）。整車、實體、沒拆東西時（`useWholeCar()`）主光關掉、用烘好的影子；一拆、透視或爆炸就換回即時光影。
+- 預設車殼模式是「實體」（`useAppStore` 的 `bodyMode`），不再是透視。
+- 不放廠牌標誌與字樣：徽章座、車牌、輪圈蓋都是素面。`KEEP`（materialMatch.ts）列的前綴保留 GLB 自己的顏色。
+- 引擎蓋縫、頭燈上緣的位置是用斜前照片反投影校正過的（`body_surface.py` 的 `R[8]`、`build_body.py` 的 `hl`）；縫底下有一條黑膠條（在 `body.hood`），縫才看得出來。
+- `PostFX.tsx` 在色調映射之後多做一次 SMAA：msaa 是在映射之前平均的，白漆太亮，細縫會斷成虛線。不要拿掉。
+- 車尾的亮黑小尾翼（`spoiler()`）是 ZL 實車加裝的，屬於行李廂蓋。
+- 照片只能描線，不能放進 repo；並排比較圖只放專案檔案。
