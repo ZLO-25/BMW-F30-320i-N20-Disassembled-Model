@@ -87,7 +87,7 @@ export function resetAnim(get: AnimCtx['get']) {
     const o = get(id)
     if (!o) continue
     glow(o, OFF, 0)
-    o.traverse((m) => { if (m.name === 'spin') m.rotation.x = 0 })
+    o.traverse((m) => { if (m.name === 'spin' || m.name.startsWith('spin_')) m.rotation.x = 0 })
     const ring = byName(o, 'ring'); if (ring) ring.position.x = 0.006
     const fingers = byName(o, 'fingers'); if (fingers) fingers.children.forEach(f => { f.rotation.z = 0.25 })
     const bearing = byName(o, 'bearing'); if (bearing) bearing.position.x = 0
@@ -312,14 +312,15 @@ export const engineStatus = () => {
 }
 const LIFT = 0.008                      // 氣門開度（視覺值）
 const STROKE_GLOW: Partial<Record<Stroke, THREE.Color>> = { power: new THREE.Color(0xff6a00), intake: new THREE.Color(0x2a7fff) }
-const ENGINE_SPIN: [string, number][] = [
+const ENGINE_SPIN: [part: string, ratio: number, node?: string][] = [
   ['eng.block.crankshaft', 1], ['eng.front.vibration_damper', 1], ['trans.manual.dmf', 1], ['trans.auto.flexplate', 1],
   ['eng.head.camshaft_intake', 0.5], ['eng.head.camshaft_exhaust', 0.5], ['eng.timing.vanos_intake', 0.5], ['eng.timing.vanos_exhaust', 0.5],
-  ['eng.acc.alternator', 0.08 / 0.03], ['eng.acc.ac_compressor', 0.08 / 0.055],   // 皮帶盤半徑比（示意尺寸）
+  // 發電機、壓縮機只有皮帶盤會轉（外殼鎖在引擎上）；皮帶盤半徑比（示意尺寸）
+  ['eng.acc.alternator', 0.08 / 0.03, 'spin_alternator'], ['eng.acc.ac_compressor', 0.08 / 0.055, 'spin_ac'],
 ]
 /** 把引擎擺到曲軸角 a（弧度）的樣子 */
 export function poseEngine(get: AnimCtx['get'], a: number, glowOn = true) {
-  for (const [id, k] of ENGINE_SPIN) { const o = get(id); if (o) o.rotation.x = a * k }
+  for (const [id, k, node] of ENGINE_SPIN) { const o = node ? byName(get(id), node) : get(id); if (o) o.rotation.x = a * k }
   const bal = get('eng.block.balance_shafts')
   for (const i of [0, 1]) { const b = byName(bal, `bal_${i}`); if (b) b.rotation.x = (i ? 2 : -2) * a }
   const set = get('eng.block.piston_rod_set')

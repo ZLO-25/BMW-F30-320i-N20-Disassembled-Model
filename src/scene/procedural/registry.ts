@@ -169,7 +169,9 @@ export const M = {
     return m
   },
   /** 隔熱紙很深的車窗：幾乎看不進去，主要看到的是反射 */
-  tintGlass: () => new THREE.MeshPhysicalMaterial({ color: 0x07090b, metalness: 0, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02 }),
+  tintGlass: () => new THREE.MeshPhysicalMaterial({ color: 0x07090b, metalness: 0, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.86 }),
+  /** 前擋：比側窗透，看得到儀表台和方向盤的輪廓 */
+  clearGlass: () => new THREE.MeshPhysicalMaterial({ color: 0x07090b, metalness: 0, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.66 }),
   /** 亮黑飾板（水箱罩、窗框、B 柱） */
   pianoBlack: () => new THREE.MeshPhysicalMaterial({ color: 0x08090a, metalness: 0, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 }),
   /** 透明燈殼：本身是黑的、用加法疊上去，所以只看得到表面反光，不會像蒙一層白霧 */
@@ -314,13 +316,3 @@ export function sprocket(d: Detail, r: number, teeth: number, thick: number): TH
   return g
 }
 
-/** 開頂的「托盤」形狀（缸頭、缸體下半部）：四面牆，不封頂 */
-export function openTray(d: Detail, w: number, h: number, depth: number, wall: number, m: () => THREE.Material, floor = true): THREE.Group {
-  const g = new THREE.Group()
-  g.add(mesh(rbox(d, w, h, wall, 0.004), m(), 0, h / 2, depth / 2 - wall / 2))
-  g.add(mesh(rbox(d, w, h, wall, 0.004), m(), 0, h / 2, -depth / 2 + wall / 2))
-  g.add(mesh(rbox(d, wall, h, depth, 0.004), m(), w / 2 - wall / 2, h / 2, 0))
-  g.add(mesh(rbox(d, wall, h, depth, 0.004), m(), -w / 2 + wall / 2, h / 2, 0))
-  if (floor) g.add(mesh(rbox(d, w, wall, depth, 0.004), m(), 0, wall / 2, 0))
-  return g
-}

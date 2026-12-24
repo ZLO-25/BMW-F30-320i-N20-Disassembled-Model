@@ -52,7 +52,7 @@ const partBox = (g: Gltf, id: string, keep?: (m: string) => boolean) => box(g, b
 describe('車身 GLB', () => {
   const refs = parts.filter((p) => p.modelRef.startsWith('glb:/models/body.')).map((p) => p.modelRef.split('#')[1])
 
-  it.each([['high', 460_000, 4_700], ['mid', 175_000, 2_000], ['low', 45_000, 600]] as const)('%s：節點齊全、面數與大小在預算內', (d, maxTris, maxKB) => {
+  it.each([['high', 500_000, 5_000], ['mid', 195_000, 2_100], ['low', 48_000, 600]] as const)('%s：節點齊全、面數與大小在預算內', (d, maxTris, maxKB) => {
     const { json, kb } = read(`body.${d}`)
     expect(refs.sort()).toEqual(['body.front_bumper', 'body.hood', 'body.rear_bumper', 'body.shell', 'body.trunk_lid'])
     expect(refs.filter((n) => byName(json, n) < 0)).toEqual([])

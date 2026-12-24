@@ -72,7 +72,9 @@ export function applyVisibility(root: THREE.Object3D, vis: SysVis, ghostOpacity 
   root.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh) return
-    m.visible = vis !== 'hide'
+    // 車內（interior.py 的 cabin_*）只有車殼是實體時才畫：透視 / 隱藏時會擋住底盤和變速箱
+    const cabin = !Array.isArray(m.material) && m.material.name.startsWith('cabin_')
+    m.visible = cabin ? vis === 'show' && !ghostShell : vis !== 'hide'
     for (const mm of Array.isArray(m.material) ? m.material : [m.material]) {
       const ud = mm.userData as { baseOpacity?: number; baseTransparent?: boolean }
       if (ud.baseOpacity === undefined) { ud.baseOpacity = mm.opacity; ud.baseTransparent = mm.transparent }

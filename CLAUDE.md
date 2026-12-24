@@ -262,3 +262,14 @@ make_backdrop.py ─► build_body.py ─────► bake_ground_shadow.py �
 - `PostFX.tsx` 在色調映射之後多做一次 SMAA：msaa 是在映射之前平均的，白漆太亮，細縫會斷成虛線。不要拿掉。
 - 車尾的亮黑小尾翼（`spoiler()`）是 ZL 實車加裝的，屬於行李廂蓋。
 - 照片只能描線，不能放進 repo；並排比較圖只放專案檔案。
+
+## B3 之後（機械零件與車內改用 Blender，2026-12-24，見 docs/B3_REALISM_REPORT.md）
+- 底盤、煞車、轉向、傳動、排氣、變速箱外殼：`scripts/blender/build_chassis.py` → `chassis.{high,mid,low}.glb`。引擎外部零件、冷卻、增壓、電瓶 / DME / ABS / 倍力器 / 轉向柱：`build_engine.py` → `engine.{high,mid,low}.glb`。車內：`interior.py`（由 `build_body.py` 呼叫，放在 `body.shell`）。改外形改 Python，跑完 `npm run models:pack` 再 `npm test`。
+- 鑄件用距離場做（`sdf_kit.py`）：形狀聯集時接縫自動長出圓角。`mech_kit.py` 有螺栓、管束、彈簧、薄板等小工具。先看效果可用環境變數 `ONLY=brakes,front`（只做幾組）和 `BODY_OUT=<資料夾>`（輸出到別處）。
+- 腳本一律寫**整車座標**，匯出時減掉零件原點；所以這兩包零件的 `rotation` 都是 0，改 JSON 的 position 後要重跑腳本。右邊零件（`_r`）自動鏡射出左邊（`_l`），左右原點要對稱。
+- **會動的零件留在程式裡**（`engineParts.ts` / `transParts.ts` / 踏板）。GLB 裡要單獨轉的東西寫成 `'零件 id#節點名'`，例如 `eng.acc.alternator#spin_alternator`（發電機只有皮帶盤轉）。
+- 缸體的四個缸孔與曲軸通道要保持空的（活塞和燃燒特效在裡面），`mechModels.test.ts` 會檢查；也會擋下伸出車外、離地不到 8.5 公分的零件。
+- 材質：`keep_*` 保留 GLB 自己的顏色；`cabin_*` 是車內，只在車殼「實體」且沒播動畫時畫（`PartNode.applyVisibility`）。
+- 車窗是半透明（`M.tintGlass` 0.86、前擋 `M.clearGlass` 0.66），所以車頂和柱子要有內襯（`build_body.py` 的 `lining`），不然會看穿。
+- 這些機械零件的外形是**示意**（照這類零件的常見構造），不是掃描，不要標 `shape`；有實物照片再升級成 `photo`。
+- 皮帶的圓心（`BELT_CIRCLES`）要和發電機、壓縮機的 position 一致。
