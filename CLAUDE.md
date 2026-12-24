@@ -273,3 +273,5 @@ make_backdrop.py ─► build_body.py ─────► bake_ground_shadow.py �
 - 車窗是半透明（`M.tintGlass` 0.86、前擋 `M.clearGlass` 0.66），所以車頂和柱子要有內襯（`build_body.py` 的 `lining`），不然會看穿。
 - 這些機械零件的外形是**示意**（照這類零件的常見構造），不是掃描，不要標 `shape`；有實物照片再升級成 `photo`。
 - 皮帶的圓心（`BELT_CIRCLES`）要和發電機、壓縮機的 position 一致。
+- 整車關著（實體、沒拆、沒爆炸、沒剖開、沒動畫）時，外殼裡的程式化零件不畫：`PartNode.tsx` 的 `isEnclosed` / `isSealed`。新增「會讓內部露出來」的狀態時要加進 `isSealed`。
+- 對照模式（`CompareView.tsx`）的 `StaticPart` 程式化與 GLB 零件都要畫；把零件改成 GLB 後要開對照模式看一眼。
