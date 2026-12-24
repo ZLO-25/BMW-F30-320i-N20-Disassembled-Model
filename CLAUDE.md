@@ -262,3 +262,9 @@ make_backdrop.py ─► build_body.py ─────► bake_ground_shadow.py �
 - `PostFX.tsx` 在色調映射之後多做一次 SMAA：msaa 是在映射之前平均的，白漆太亮，細縫會斷成虛線。不要拿掉。
 - 車尾的亮黑小尾翼（`spoiler()`）是 ZL 實車加裝的，屬於行李廂蓋。
 - 照片只能描線，不能放進 repo；並排比較圖只放專案檔案。
+
+## UX1 之後（操作簡化第一階段，2026-12-24，見 docs/UX1_REPORT.md）
+- 帶使用者去看某個零件之前一律呼叫 store 的 `revealPart(part)`：被車殼蓋住就切透視。規則在 `src/core/reveal.ts`（純邏輯，有測試）；新增「從車外直接看得到」的車身件時，把 id 加進 `OUTSIDE_BODY`。
+- 選到的零件被其他零件擋住時，`src/scene/SelectedThrough.tsx` 用橘色透出來（只畫被擋住的像素）。它借用零件的幾何，不能 dispose，也不要掛到零件底下。
+- 導覽 / 小考 / 情境開著時，點 3D 零件不換分頁（`select()`）；導覽維持「檢視」模式，拆裝只靠「做這一步」；離開情境回到「檢視」。
+- 「還原畫面」= `resetView()`（鏡頭、車殼、爆炸、剖面、系統顯示全部回預設，已拆零件不動）；只想移鏡頭用 `resetCamera()`。

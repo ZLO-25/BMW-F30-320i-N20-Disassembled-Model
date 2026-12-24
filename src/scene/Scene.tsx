@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import type { DataBundle } from '../core/loadData'
 import { useAppStore } from '../store/useAppStore'
 import { PartNode, PartRegistryCtx, ghostTuning } from './PartNode'
+import { SelectedThrough } from './SelectedThrough'
 import { AnimationDriver } from './AnimationDriver'
 import { PerfStats, statsEnabled, benchEnabled } from './PerfStats'
 import { Bench } from './Bench'
@@ -253,6 +254,7 @@ export function Scene({ data }: { data: DataBundle }) {
       <PartRegistryCtx.Provider value={registry}>
         {data.graph.roots.map(r => <PartNode key={r.id} part={r} graph={data.graph} detail={detail} shadows={shadows} />)}
         <AnimationDriver />
+        <SelectedThrough graph={data.graph} />
         {engineRunning && <Suspense fallback={null}><CombustionFx profile={profile} /></Suspense>}
       </PartRegistryCtx.Provider>
       <OrbitControls ref={controls} makeDefault target={TARGET.toArray()} enableDamping dampingFactor={0.1}
