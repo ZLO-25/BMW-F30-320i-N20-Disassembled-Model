@@ -1,0 +1,20 @@
+[
+ {
+  "id": "f30",
+  "name": {
+   "zh": "F30 320i 四門轎車",
+   "en": "F30 320i Saloon"
+  },
+  "short": "F30 320i",
+  "models": {},
+  "groundShadow": "ground_shadow.webp",
+  "outline": {
+   "length": 4.644,
+   "width": 1.811,
+   "height": 1.429,
+   "front": 2.29,
+   "source": "bmw_press_f30_us_2017"
+  },
+  "parts": {}
+ }
+]

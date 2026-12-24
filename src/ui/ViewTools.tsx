@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { DataBundle } from '../core/loadData'
-import { t, ui, fmt, SUBSYSTEM_NAMES, SYSTEM_NAMES, type UiKey } from '../core/i18n'
-import { useAppStore, PAINT_KEYS, type SysVis } from '../store/useAppStore'
+import { t, ui, fmt, SUBSYSTEM_NAMES, SYSTEM_NAMES } from '../core/i18n'
+import { useAppStore, type SysVis } from '../store/useAppStore'
 import { useOverlayStore } from '../store/useOverlayStore'
 
 const SECTION_RANGE = { x: [0.5, 2.3], z: [-0.55, 0.55] } as const
@@ -24,8 +24,6 @@ export function ViewTools({ data }: { data: DataBundle }) {
   const setStage = useAppStore(s => s.setStage)
   const boltMode = useAppStore(s => s.boltMode)
   const setBoltMode = useAppStore(s => s.setBoltMode)
-  const paint = useAppStore(s => s.paint)
-  const setPaint = useAppStore(s => s.setPaint)
   const qMode = useAppStore(s => s.qualityMode)
   const qLevel = useAppStore(s => s.qualityLevel)
   const qLocked = useAppStore(s => s.qualityLocked)
@@ -83,12 +81,6 @@ export function ViewTools({ data }: { data: DataBundle }) {
             </button>
           ))}
         </div>
-      </div>
-      <div className="row">
-        <span>{ui('paint', lang)}</span>
-        <select value={paint} onChange={e => setPaint(e.target.value as typeof paint)}>
-          {PAINT_KEYS.map(k => <option key={k} value={k}>{ui(`paint_${k}` as UiKey, lang)}</option>)}
-        </select>
       </div>
       <label className="row" title={ui('boltModeHint', lang)}>
         <span>{ui('boltMode', lang)}</span>

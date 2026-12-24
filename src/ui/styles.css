@@ -451,3 +451,21 @@ p.verdict { margin: 0; }
 .path-chain li:not(:last-child)::after { content: '→'; margin-left: 7px; opacity: .6; }
 .path-chain li { position: relative; margin-right: 4px; }
 .path-chain li.lit { background: #ffb300; color: #1a1a1a; border-color: #ffb300; opacity: 1; font-weight: 700; }
+
+/* 車款與車色（CarPicker）：畫面左上角一顆按鈕，點開是車款 + 色票 */
+.car-picker { position: absolute; left: 10px; top: 10px; z-index: 6; max-width: calc(100% - 20px); }
+.car-fab { display: flex; align-items: center; gap: 6px; background: rgba(35,39,47,.92); }
+.swatch { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255,255,255,.45); flex: 0 0 auto; }
+.car-pop { margin-top: 6px; width: min(312px, calc(100vw - 20px)); padding: 10px; background: rgba(28,31,37,.97); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.5); }
+.car-pop .cars { display: flex; margin-bottom: 10px; }
+.car-pop .cars button { flex: 1; }
+.car-pop p { margin: 8px 0 0; line-height: 1.45; }
+.paints { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.paints button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; min-height: 44px; font-size: 12px; background: transparent; border-color: transparent; }
+.paints button:hover { border-color: var(--line); }
+.paints button.sel { border-color: var(--accent); background: var(--panel2); }
+.paints .swatch { width: 28px; height: 28px; }
+@media (max-width: 760px) {   /* 手機：色票排成一列左右滑，不要蓋住整台車 */
+  .paints { display: flex; overflow-x: auto; }
+  .paints button { flex: 0 0 64px; }
+}

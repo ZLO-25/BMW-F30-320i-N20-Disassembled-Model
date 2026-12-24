@@ -18,6 +18,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Grid } from '@react-three/drei'
 import { HorizontalBlurShader, VerticalBlurShader } from 'three-stdlib'
 import { redraw } from './redraw'
+import { carById } from '../core/cars'
 import { useAppStore } from '../store/useAppStore'
 import { buildWorkshop, disposeWorkshop, concreteMaterial } from './workshop'
 import { applyPaint } from './procedural/registry'
@@ -172,13 +173,15 @@ export function KeyLight({ shadows, size }: { shadows: boolean; size: number }) 
 }
 export function BakedGroundShadow() {
   const whole = useWholeCar()
-  const [map, setMap] = useState<THREE.Texture | null>(null)
+  const file = useAppStore(s => carById(s.car).groundShadow)
+  const [loaded, setLoaded] = useState<{ file: string; map: THREE.Texture } | null>(null)
+  const map = loaded?.file === file ? loaded.map : null   // 換車時影子也換一張
   useEffect(() => {
     if (!whole || map) return
     let on = true
-    new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}env/ground_shadow.webp`, t => { if (on) { setMap(t); redraw() } else t.dispose() }, undefined, () => {})
+    new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}env/${file}`, t => { if (on) { setLoaded({ file, map: t }); redraw() } else t.dispose() }, undefined, () => {})
     return () => { on = false }
-  }, [whole, map])
+  }, [whole, map, file])
   useEffect(() => () => { map?.dispose() }, [map])
   if (!whole || !map) return null
   return (
@@ -200,6 +203,7 @@ export function UnderbodyShade({ rebuild }: { rebuild: string }) {
   const scene = useThree(s => s.scene)
   const whole = useWholeCar()
   const variant = useAppStore(s => s.variant)
+  const car = useAppStore(s => s.car)
   useEffect(() => {
     if (!whole) return
     const touched: { m: THREE.MeshStandardMaterial; k: number }[] = []
@@ -225,7 +229,7 @@ export function UnderbodyShade({ rebuild }: { rebuild: string }) {
       for (const { m, k } of touched) { m.envMap = null; m.envMapIntensity = k }
       redraw()
     }
-  }, [scene, whole, variant, rebuild])
+  }, [scene, whole, variant, car, rebuild])
   return null
 }
 /** 這個 mesh 屬於哪個零件 */
@@ -255,12 +259,13 @@ export function SoftContactShadows({ resolution }: { resolution: 0 | 512 | 1024 
   const sysVis = useAppStore(s => s.sysVis)
   const bodyMode = useAppStore(s => s.bodyMode)
   const variant = useAppStore(s => s.variant)
+  const car = useAppStore(s => s.car)
   const [trigger, setTrigger] = useState(0)
   // 拖爆炸圖滑桿時每一格都會改值：只在停下來之後重畫一次
   useEffect(() => {
     const id = setTimeout(() => setTrigger(k => k + 1), SETTLE_MS)
     return () => clearTimeout(id)
-  }, [removed, explode, sysVis, bodyMode, variant])
+  }, [removed, explode, sysVis, bodyMode, variant, car])
   const whole = useWholeCar()
   if (resolution === 0 || whole) return null
   return <ContactShadowPlane trigger={trigger} resolution={resolution} />

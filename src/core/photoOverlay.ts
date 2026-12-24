@@ -16,18 +16,14 @@
  * 都先算對角線視角，再依照片長寬比例換成垂直視角。
  */
 
+import type { Car } from './schema'
+
 /** 全片幅（36 × 24 mm）對角線的一半，單位 mm */
 const HALF_DIAG_35 = Math.hypot(36, 24) / 2
 
-/** 車身外形（與規格、Blender 車身一致；src/scene/bodyModels.test.ts 會互相檢查） */
-export const CAR = {
-  /** 前軸 1.5 + 前懸 0.79 到 後軸 −1.31 − 後懸 1.044（官方前後懸，bmw_press_f30_us_2017） */
-  length: 4.644,
-  width: 1.811,
-  height: 1.429,
-  /** 車身前後中點的 X（車頭 2.29、車尾 −2.354） */
-  centerX: (2.29 + -2.354) / 2,
-} as const
+/** 車身外形（data/cars.json，與規格、Blender 車身一致；src/scene/bodyModels.test.ts 會互相檢查） */
+export interface Outline { length: number; width: number; height: number; /** 車身前後中點的 X */ centerX: number }
+export const outlineOf = (car: Car): Outline => ({ ...car.outline, centerX: car.outline.front - car.outline.length / 2 })
 
 export type OverlayView = 'left' | 'right' | 'front' | 'rear'
 export const OVERLAY_VIEWS: OverlayView[] = ['left', 'right', 'front', 'rear']
@@ -59,7 +55,7 @@ export interface Pose { position: [number, number, number]; target: [number, num
  * 標準視角：鏡頭放在車身中間高度、水平看過去，距離剛好讓整台車佔畫面約 fill 的比例。
  * 座標：+X 車頭、+Z 右側。左側照（ZL 的側面照）鏡頭在 −Z，畫面上車頭朝左。
  */
-export function presetPose(view: OverlayView, vfovDeg: number, aspect: number, fill = 0.8): Pose {
+export function presetPose(view: OverlayView, vfovDeg: number, aspect: number, CAR: Outline, fill = 0.8): Pose {
   const halfV = Math.tan((vfovDeg * Math.PI) / 360)
   const halfH = halfV * aspect
   const side = view === 'left' || view === 'right'

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { vfovFromFocal35, cameraVfov, presetPose, readFocal35, sanitizeOverlay, DEFAULT_OVERLAY, CAR } from './photoOverlay'
+import { CARS } from './cars'
+import { vfovFromFocal35, cameraVfov, presetPose, readFocal35, sanitizeOverlay, DEFAULT_OVERLAY, outlineOf } from './photoOverlay'
 
 /** 做一個最小的 JPEG：SOI + APP1(Exif) + SOS，EXIF 裡只有 0xA405 = focal */
 function fakeJpeg(focal: number, le = true): ArrayBuffer {
@@ -15,6 +16,8 @@ function fakeJpeg(focal: number, le = true): ArrayBuffer {
   const bytes = [0xff, 0xd8, 0xff, 0xe1, (app1.length + 2) >> 8, (app1.length + 2) & 0xff, ...app1, 0xff, 0xda, 0, 2]
   return new Uint8Array(bytes).buffer
 }
+
+const CAR = outlineOf(CARS[0])
 
 describe('photoOverlay', () => {
   it('焦距換算視角：24 mm 直拍 4:3 ≈ 垂直 72°、橫拍 ≈ 57°', () => {
@@ -32,17 +35,17 @@ describe('photoOverlay', () => {
 
   it('標準視角：左側照鏡頭在 −Z、正前在 +X，整台車都在畫面裡', () => {
     const vf = 54, aspect = 4 / 3
-    const L = presetPose('left', vf, aspect)
+    const L = presetPose('left', vf, aspect, CAR)
     expect(L.position[2]).toBeLessThan(-3)
     expect(L.position[0]).toBeCloseTo(CAR.centerX, 6)
-    const F = presetPose('front', vf, aspect)
+    const F = presetPose('front', vf, aspect, CAR)
     expect(F.position[0]).toBeGreaterThan(CAR.centerX + CAR.length / 2)
     // 車長在畫面裡的半角 < 半個水平視角
     const half = Math.atan(CAR.length / 2 / (-L.position[2] - CAR.width / 2))
     const halfH = Math.atan(Math.tan(vf * Math.PI / 360) * aspect)
     expect(half).toBeLessThan(halfH)
     // 視角越窄，鏡頭離越遠
-    expect(-presetPose('left', 20, aspect).position[2]).toBeGreaterThan(-L.position[2])
+    expect(-presetPose('left', 20, aspect, CAR).position[2]).toBeGreaterThan(-L.position[2])
   })
 
   it('讀 EXIF 35mm 等效焦距（Intel / Motorola 位元組順序）', () => {

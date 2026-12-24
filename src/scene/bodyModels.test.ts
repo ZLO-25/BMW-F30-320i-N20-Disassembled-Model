@@ -8,7 +8,10 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { CAR } from '../core/photoOverlay'
+import { CARS } from '../core/cars'
+import { outlineOf } from '../core/photoOverlay'
+
+const CAR = outlineOf(CARS[0])
 
 interface GNode { name?: string; children?: number[]; mesh?: number; translation?: [number, number, number]; scale?: [number, number, number]; rotation?: [number, number, number, number] }
 interface Gltf {

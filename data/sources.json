@@ -299,5 +299,45 @@
   "type": "parts_catalog",
   "accessed": "2026-11-15",
   "note": "手排車的離合器與煞車踏板總成（同一支撐梁，附煞車／離合器開關位置）；沒寫鉸鏈形式與尺寸。"
+ },
+ {
+  "id": "bmwblog_f32_paints_2013",
+  "title": "BMWBLOG: Choose your favorite color for BMW 4 Series Coupe (2013-06-18)",
+  "url": "https://www.bmwblog.com/2013/06/18/choose-your-favorite-color-for-bmw-4-series-coupe",
+  "type": "media",
+  "accessed": "2026-12-25",
+  "note": "F32 發表時的 12 種車色名稱。沒有色碼，也沒寫各市場、各車型能不能選。"
+ },
+ {
+  "id": "automotivetouchup_4series_2015",
+  "title": "AutomotiveTouchup: 2015 BMW 4-Series paint codes",
+  "url": "https://www.automotivetouchup.com/touch-up-paint/bmw/2015/4-series",
+  "type": "parts_catalog",
+  "accessed": "2026-12-25",
+  "note": "補漆目錄：色名對色碼。目錄混了多種車型與特別色，不代表 420i 都能選。"
+ },
+ {
+  "id": "automotivetouchup_3series_2014",
+  "title": "AutomotiveTouchup: 2014 BMW 3-Series paint codes",
+  "url": "https://www.automotivetouchup.com/touch-up-paint/bmw/2014/3-series",
+  "type": "parts_catalog",
+  "accessed": "2026-12-25",
+  "note": "同上，3 系列 2014 年式；12 個色碼都列在裡面，但不代表台灣 320i 都能選。"
+ },
+ {
+  "id": "bmw_tw_f32_spec_2014",
+  "title": "汎德：4 系列 Coupé（F32）標準配備表（2014/01 印製，2013/11 以後生產）",
+  "url": null,
+  "type": "oem",
+  "accessed": "2026-12-25",
+  "note": "ZL 提供的 PDF。420i Coupé Sport Line：車長 4,638、寬 1,825、高 1,377、軸距 2,810 mm、車重 1,450 kg、1,997 c.c.、184 hp / 5,000 rpm、270 Nm / 1,250 rpm、0–100 km/h 7.3 秒、雙輻式 397 輪圈 8J×18、輪胎 225/45 R18、八速手自排、前雙接頭彈簧柱／後五連桿。Sport Line：亮黑窗框、亮黑水箱罩與進氣口飾條、黑色後視鏡外蓋（不加價選配）、亮黑尾管。"
+ },
+ {
+  "id": "bmw_tw_f30_spec_2015",
+  "title": "汎德：3 系列（F30）規格配備表（2015-01）",
+  "url": null,
+  "type": "oem",
+  "accessed": "2026-12-25",
+  "note": "ZL 提供的 PDF。"
  }
 ]

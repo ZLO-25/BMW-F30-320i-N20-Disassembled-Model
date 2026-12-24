@@ -1,7 +1,9 @@
 import { useEffect } from 'react'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { cameraVfov, vfovFromFocal35, presetPose, DEFAULT_FOCAL35 } from '../core/photoOverlay'
+import { cameraVfov, vfovFromFocal35, presetPose, outlineOf, DEFAULT_FOCAL35 } from '../core/photoOverlay'
+import { carById } from '../core/cars'
+import { useAppStore } from '../store/useAppStore'
 import { useOverlayStore, overlayCamera } from '../store/useOverlayStore'
 
 export const DEFAULT_FOV = 42
@@ -30,7 +32,7 @@ export function OverlayCamera() {
   useEffect(() => {
     if (!view) return
     const cam = camera as THREE.PerspectiveCamera
-    const pose = presetPose(view.view, cam.fov, size.width / Math.max(size.height, 1))
+    const pose = presetPose(view.view, cam.fov, size.width / Math.max(size.height, 1), outlineOf(carById(useAppStore.getState().car)))
     cam.position.set(...pose.position)
     const c = controls as unknown as { target: THREE.Vector3; update: () => void } | null
     if (c) { c.target.set(...pose.target); c.update() } else cam.lookAt(...pose.target)

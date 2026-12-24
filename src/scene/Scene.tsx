@@ -127,7 +127,7 @@ function SectionPlane() {
  * E1：按需渲染的安全網。store 裡任何東西改變（選取、拆裝、爆炸、顯示、模式……）就重畫幾格；
  * 其中會改變外形的欄位另外要求更新陰影圖。陰影圖本身不再每格重畫（見下面 ShadowSync）。
  */
-const SHAPE_KEYS = ['removedIds', 'explode', 'sysVis', 'bodyMode', 'variant', 'anim'] as const
+const SHAPE_KEYS = ['removedIds', 'explode', 'sysVis', 'bodyMode', 'variant', 'car', 'anim'] as const
 function InvalidateOnStore() {
   useEffect(() => useAppStore.subscribe((s, prev) => {
     const shape = SHAPE_KEYS.some(k => s[k] !== prev[k])

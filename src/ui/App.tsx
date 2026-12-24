@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { loadData } from '../core/loadData'
-import { ui } from '../core/i18n'
+import { fmt, ui } from '../core/i18n'
+import { carById } from '../core/cars'
 import { useAppStore } from '../store/useAppStore'
 import { Scene } from '../scene/Scene'
 import { PartTree } from './PartTree'
@@ -11,6 +12,7 @@ import { QualityToast } from './QualityToast'
 import { Onboarding } from './Onboarding'
 import { HintToast } from './HintToast'
 import { ViewTools } from './ViewTools'
+import { CarPicker } from './CarPicker'
 import { VariantModal } from './VariantModal'
 import { AnimPanel } from './AnimPanel'
 import { MistakeModal } from './MistakeModal'
@@ -40,7 +42,8 @@ export function App() {
 function AppBody() {
   const overlayOpen = useOverlayStore(s => s.panelOpen)
   const variant = useAppStore(s => s.variant)
-  const data = useMemo(() => loadData(variant ?? 'auto'), [variant])
+  const car = useAppStore(s => s.car)
+  const data = useMemo(() => loadData(variant ?? 'auto', car), [variant, car])
   const lang = useAppStore(s => s.lang)
   const setVariant = useAppStore(s => s.setVariant)
   const setVariantModalOpen = useAppStore(s => s.setVariantModalOpen)
@@ -95,7 +98,7 @@ function AppBody() {
   return (
     <div className="app">
       <header className="topbar">
-        <h1><span className="title-full">{ui('appTitle', lang)}</span><span className="title-short">{ui('appTitleShort', lang)}</span></h1>
+        <h1><span className="title-full">{fmt(ui('appTitle', lang), { car: carById(car).short })}</span><span className="title-short">{fmt(ui('appTitleShort', lang), { car: carById(car).short })}</span></h1>
         <div className="topbar-actions">
           <div className="seg mode" role="group" aria-label={ui('modeLabel', lang)}>
             <button className={mode === 'inspect' ? 'on' : ''} onClick={() => setMode('inspect')} title={ui('modeInspect', lang)}>🔍<span className="hide-sm"> {ui('modeInspect', lang)}</span></button>
@@ -138,6 +141,7 @@ function AppBody() {
           <HintToast data={data} />
           <QualityToast />
           <Onboarding />
+          <CarPicker />
           <ViewTools data={data} />
           {overlayOpen && WEBGL && <Suspense fallback={null}><PhotoOverlay /></Suspense>}
           <div className="touch-hint">{ui(mode === 'teardown' ? 'touchHintTeardown' : 'touchHint', lang)}</div>

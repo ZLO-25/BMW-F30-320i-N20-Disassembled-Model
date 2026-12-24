@@ -66,6 +66,11 @@ export const PartNumber = z.object({
   confidence: Confidence,
 }).superRefine((d, ctx) => sourcedRefine({ confidence: d.confidence, source: d.source, value: d.number }, ctx))
 
+const ShapeBasis = z.object({
+  basis: z.enum(['schematic', 'photo', 'scan', 'cad']),
+  source: z.string().nullable().default(null),
+})
+
 export const Part = z.object({
   id: z.string().regex(/^[a-z0-9_]+(\.[a-z0-9_]+)*$/, 'id 只能用小寫、數字、底線，以點分隔'),
   system: SystemId,
@@ -105,10 +110,7 @@ export const Part = z.object({
    *   photo     = 照實車照片描的外形與位置（source 必填，指向 sources.json）
    *   scan      = 實車掃描　　cad = 官方圖面或 CAD
    */
-  shape: z.object({
-    basis: z.enum(['schematic', 'photo', 'scan', 'cad']),
-    source: z.string().nullable().default(null),
-  }).default({ basis: 'schematic', source: null }),
+  shape: ShapeBasis.default({ basis: 'schematic', source: null }),
 })
 export type Part = z.infer<typeof Part>
 export type PartInput = z.input<typeof Part>
@@ -133,6 +135,44 @@ export const Source = z.object({
   note: z.string().optional(),
 })
 export type Source = z.infer<typeof Source>
+
+/** 車色（data/paints.json）。color 是照色名調的螢幕近似色，不是原廠數值；色名與色碼要有來源。 */
+export const Paint = z.object({
+  id: z.string().regex(/^[a-z0-9_]+$/),
+  name: Bilingual,
+  /** 原廠色碼 */
+  code: z.string(),
+  color: z.string().regex(/^#[0-9a-f]{6}$/),
+  /** 0 = 素色漆（沒有金屬粉） */
+  metalness: z.number().min(0).max(1),
+  roughness: z.number().min(0).max(1),
+  sources: z.array(z.string()).min(1),
+})
+export type Paint = z.infer<typeof Paint>
+export const PaintFile = z.array(Paint).min(1)
+
+/** 車款（data/cars.json）：機械零件共用，只換外觀模型與說明 */
+export const Car = z.object({
+  id: z.string().regex(/^[a-z0-9]+$/),
+  name: Bilingual,
+  /** 按鈕上的短名 */
+  short: z.string(),
+  /** 換模型檔：{ body: 'body_f32' } = /models/body.* 改讀 /models/body_f32.*；空的 = 用零件資料寫的檔 */
+  models: z.record(z.string(), z.string()).default({}),
+  /** 整車時的地面陰影（public/env/ 底下） */
+  groundShadow: z.string(),
+  /** 照片疊圖用的外形（公尺） */
+  outline: z.object({ length: z.number(), width: z.number(), height: z.number(), front: z.number(), source: z.string() }),
+  /** 只有這台車不一樣的文字與數值，蓋掉零件資料的同名欄位 */
+  parts: z.record(z.string(), z.object({
+    name: Bilingual.optional(),
+    specific: Bilingual.optional(),
+    specs: z.array(SourcedValue).optional(),
+    shape: ShapeBasis.optional(),
+  })).default({}),
+})
+export type Car = z.infer<typeof Car>
+export const CarFile = z.array(Car).min(1)
 
 export const PartFile = z.array(Part)
 export const ToolFile = z.array(Tool)

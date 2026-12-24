@@ -3,6 +3,8 @@
  * 每個產生器：(detail) => THREE.Group。新增零件時在這裡註冊名稱，資料用 "procedural:<name>" 指向它。
  * 產生器必須接受 detail，產出高/中/低三種面數供 LOD 使用。
  */
+import { PAINT_LIST, paintById } from '../../core/cars'
+import type { Paint } from '../../core/schema'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -35,24 +37,11 @@ export const COLORS = {
   steel: 0x9aa0a8,
   copper: 0xb87333,
   rubber: 0x1c1d20,
-  body: 0x1f4fa8,      // 示意用的深藍金屬漆
   glass: 0x8fb5e8,
 }
 
-/**
- * R3 車漆顏色。白色是照 ZL 實車照片挑的近似色（不是原廠色號）；其他是常見的 F30 顏色，給教學對照用。
- * 換顏色時 `applyPaint()` 直接改場景裡所有車漆材質，不用重建模型。
- */
-export const PAINTS = {
-  // 外觀重做：白色是素色漆（沒有金屬粉），金屬度 0；以前 0.35 會把修車廠暖色燈反射染成粉橘色
-  zl_white: { color: 0xd9dbd9, metalness: 0, roughness: 0.22 },
-  blue: { color: COLORS.body, metalness: 0.6, roughness: 0.32 },
-  black: { color: 0x0e1013, metalness: 0.55, roughness: 0.28 },
-  silver: { color: 0xa9adb2, metalness: 0.8, roughness: 0.3 },
-  red: { color: 0x7d141b, metalness: 0.5, roughness: 0.3 },
-} as const
-export type PaintKey = keyof typeof PAINTS
-let paintKey: PaintKey = 'zl_white'
+/** 車漆：顏色清單在 data/paints.json。換顏色時 applyPaint() 直接改場景裡所有車漆材質，不用重建模型。 */
+let paint: Paint = PAINT_LIST[0]
 /** 車身頂點顏色的倍率，和 scripts/blender/body_light.py 的 GAIN 一樣 */
 const LIGHT_GAIN = 1.5
 /** 明暗對比：畫面的色調映射（ACES）會把白漆的亮部壓平，朝天面和側面看起來一樣白，所以先把對比加回來（對照實車照片調的） */
@@ -60,12 +49,11 @@ const LIGHT_CONTRAST = 1.3
 const LIGHT_WHITE = 1.15   // 朝天面的亮度：在這個亮度不變，比它暗的面再壓暗一點
 /** 引擎室裡的鈑金：同一個車色，但沒有亮光清漆、也比較舊，所以暗一點、霧一點（ZL 引擎室照片） */
 const INNER_PAINT = { shade: 0.5, roughness: 0.55 }
-export function applyPaint(key: PaintKey, root?: THREE.Object3D) {
-  paintKey = key
-  const p = PAINTS[key]
+export function applyPaint(id: string, root?: THREE.Object3D) {
+  const p = paint = paintById(id)
   root?.traverse(o => {
     const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined
-    if (m && !Array.isArray(m) && m.userData?.paint) { m.color.setHex(p.color); m.metalness = p.metalness; m.roughness = p.roughness; if (m.userData.paintInner) { m.color.multiplyScalar(INNER_PAINT.shade); m.roughness = INNER_PAINT.roughness } }
+    if (m && !Array.isArray(m) && m.userData?.paint) { m.color.set(p.color); m.metalness = p.metalness; m.roughness = p.roughness; if (m.userData.paintInner) { m.color.multiplyScalar(INNER_PAINT.shade); m.roughness = INNER_PAINT.roughness } }
   })
 }
 
@@ -137,7 +125,7 @@ export const M = {
   heatShield: () => mat(0xc4c7cb, { metalness: 0.9, roughness: 0.4, bumpMap: noiseTex(), bumpScale: 0.35 }),
   dark: () => mat(0x0c0d0f, { metalness: 0, roughness: 0.9 }),
   paint: () => {
-    const p = PAINTS[paintKey]
+    const p = paint
     const m = new THREE.MeshPhysicalMaterial({ color: p.color, metalness: p.metalness, roughness: p.roughness, clearcoat: 1, clearcoatRoughness: 0.07 })
     m.shadowSide = THREE.DoubleSide   // 車皮是一層薄殼：正反面都要擋光，不然車底會透光
     m.userData.paint = true
@@ -162,7 +150,7 @@ export const M = {
     return m
   },
   paintInner: () => {
-    const p = PAINTS[paintKey]
+    const p = paint
     const m = new THREE.MeshPhysicalMaterial({ color: p.color, metalness: p.metalness, roughness: INNER_PAINT.roughness, clearcoat: 0.15, clearcoatRoughness: 0.4 })
     m.color.multiplyScalar(INNER_PAINT.shade)
     m.userData.paint = m.userData.paintInner = true
