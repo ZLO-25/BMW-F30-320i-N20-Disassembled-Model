@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
@@ -9,7 +9,7 @@ import type { Part } from '../core/schema'
 import { buildGraph, type PartGraph, type Variant } from '../core/partGraph'
 import { ui } from '../core/i18n'
 import { useAppStore } from '../store/useAppStore'
-import { parseModelRef, useProceduralObject, disposeObject } from '../scene/ModelResolver'
+import { parseModelRef, useProceduralObject, disposeObject, GlbObject } from '../scene/ModelResolver'
 import { applyVisibility } from '../scene/PartNode'
 import { ANIM_BY_ID, GEARS, MANUAL_RATIOS, AUTO_RATIOS, AUTO_ELEMENTS, resetAnim } from '../scene/animations'
 
@@ -18,17 +18,21 @@ const ROOTS = ['eng.assembly', 'trans.manual.assembly', 'trans.auto.assembly']
 
 /** 只畫模型、不吃點擊的零件樹（對照模式用）；引擎本體只留飛輪那一側的零件 */
 function StaticPart({ part, graph, registry, keep }: { part: Part; graph: PartGraph; registry: Map<string, THREE.Object3D>; keep: (p: Part) => boolean }) {
-  const ref = useMemo(() => parseModelRef(part.modelRef), [part.modelRef])
+  const ref = useMemo(() => parseModelRef(part.modelRef, 'mid'), [part.modelRef])
   const obj = useProceduralObject(ref.kind === 'procedural' ? ref.name : 'empty', 'mid')
   useEffect(() => {
     registry.set(part.id, obj)
     applyVisibility(obj, 'show', 0.14, true)
     return () => { registry.delete(part.id); disposeObject(obj) }
   }, [obj, part.id, registry])
+  // 外殼是 Blender 做的 GLB：載入後一樣半透明，才看得到裡面的齒輪
+  const onGlb = useCallback((o: THREE.Object3D) => { registry.set(part.id, o); applyVisibility(o, 'show', 0.14, true) }, [part.id, registry])
   const kids = (graph.children.get(part.id) ?? []).filter(keep)
   return (
     <group position={[part.position.x, part.position.y, part.position.z]} rotation={[deg(part.rotation.x), deg(part.rotation.y), deg(part.rotation.z)]}>
-      {keep(part) && part.system !== 'engine' && <primitive object={obj} />}
+      {keep(part) && part.system !== 'engine' && (ref.kind === 'glb'
+        ? <Suspense fallback={null}><GlbObject url={ref.url} node={ref.node} onObject={onGlb} /></Suspense>
+        : <primitive object={obj} />)}
       {kids.map(k => <StaticPart key={k.id} part={k} graph={graph} registry={registry} keep={keep} />)}
     </group>
   )
