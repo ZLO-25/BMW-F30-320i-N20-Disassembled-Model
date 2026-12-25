@@ -99,6 +99,14 @@ def warp(V):
     r = np.minimum((ceil1 - .024 - .62) / (ceil0 - .010 - .62), 1)
     return np.stack([nx, np.where(y > .62, .62 + (y - .62) * r, y), nz], 1)
 
+def wear(B):
+    """匯出前：試做貼圖的零件展 UV + 烘焙（wear_kit.py），其他零件不帶 UV（省檔案）"""
+    import wear_kit
+    for me in bpy.data.meshes:
+        while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])
+    for pid in B.items:
+        if pid in wear_kit.PARTS: wear_kit.bake(pid, [o for o in bpy.data.objects if o.type == 'MESH' and o.parent and o.parent.name == pid], B.d)
+
 class Build:
     def __init__(self, detail):
         self.d = detail; self.items = {}
@@ -251,8 +259,9 @@ class Build:
                 o.data.transform(Matrix.Translation((-o0[0], o0[2], -o0[1]))); o.parent = e
                 if pid == 'eng.head.engine_cover' or pid.startswith('body.') and pid.count('.') == 1 and pid.split('.')[1] in ('shell', 'hood', 'front_bumper', 'rear_bumper', 'trunk_lid'): o['shell'] = True      # 播放引擎動畫時自動半透明
                 stat[pid] = stat.get(pid, 0) + sum(len(p.vertices) - 2 for p in o.data.polygons)
+        wear(self)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        bpy.ops.export_scene.gltf(filepath=path, export_yup=True, export_extras=True, export_texcoords=False, export_vertex_color='ACTIVE', export_apply=False, export_animations=False)
+        bpy.ops.export_scene.gltf(filepath=path, export_yup=True, export_extras=True, export_texcoords=True, export_vertex_color='ACTIVE', export_apply=False, export_animations=False)
         print(f'BAY {self.d}: {sum(stat.values())} tris, {os.path.getsize(path) // 1024} KB', json.dumps(stat))
 
 

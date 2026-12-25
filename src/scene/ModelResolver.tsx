@@ -11,6 +11,8 @@ import { useGLTF } from '@react-three/drei'
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh'
 import { getProcedural, mergeStaticMeshes, M, type Detail } from './procedural'
 import { presetForMaterial } from './procedural/materialMatch'
+import { applyWear } from './procedural/wear'
+import { redraw } from './redraw'
 
 // ?merge=0 關掉合併網格（除錯、比較效能用）
 const MERGE = typeof location === 'undefined' || new URLSearchParams(location.search).get('merge') !== '0'
@@ -126,6 +128,7 @@ export function GlbObject({ url, node, onObject }: { url: string; node?: string;
   useEffect(() => {
     if (BVH) buildBounds(obj)
     onObject(obj)
+    applyWear(obj, node, url, redraw)
     return () => disposeObject(obj)
   }, [obj]) // eslint-disable-line react-hooks/exhaustive-deps
   return <primitive object={obj} />
