@@ -72,7 +72,9 @@ export function applyVisibility(root: THREE.Object3D, vis: SysVis, ghostOpacity 
   root.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh) return
-    m.visible = vis !== 'hide'
+    // 車內（interior.py 的 cabin_*）只有車殼是實體時才畫：透視 / 隱藏時會擋住底盤和變速箱
+    const cabin = !Array.isArray(m.material) && m.material.name.startsWith('cabin_')
+    m.visible = cabin ? vis === 'show' && !ghostShell : vis !== 'hide'
     for (const mm of Array.isArray(m.material) ? m.material : [m.material]) {
       const ud = mm.userData as { baseOpacity?: number; baseTransparent?: boolean }
       if (ud.baseOpacity === undefined) { ud.baseOpacity = mm.opacity; ud.baseTransparent = mm.transparent }
@@ -93,14 +95,28 @@ function applyShadows(root: THREE.Object3D, on: boolean) {
   })
 }
 
+/** 包在引擎 / 變速箱外殼裡的零件（活塞、鏈條、齒輪…）。鑄件外殼是 GLB，裡面的是程式產生的。 */
+const INNER_SUBSYSTEMS = new Set(['head', 'timing', 'block', 'lube', 'manual', 'clutch', 'auto'])
+const INNER_EXCEPT = new Set(['trans.manual.shift_lever', 'trans.manual.master_cylinder'])   // 這兩個在車內，隔著車窗看得到
+export function isEnclosed(part: Part): boolean {
+  return part.modelRef.startsWith('procedural:') && INNER_SUBSYSTEMS.has(part.subsystem) && !INNER_EXCEPT.has(part.id)
+}
+/** 整台車關著、沒剖開、沒播動畫：外殼裡的零件從哪個角度都看不到，就不用畫（省約一百多次繪製）。 */
+export function isSealed(s: SealState): boolean {
+  return s.bodyMode === 'solid' && s.explode === 0 && s.removedIds.size === 0 && s.anim === null && s.sectionAxis === 'off'
+    && Object.values(s.sysVis).every(v => v === 'show')
+}
+type SealState = Pick<ReturnType<typeof useAppStore.getState>, 'bodyMode' | 'explode' | 'removedIds' | 'anim' | 'sectionAxis' | 'sysVis'>
+
 interface Props { part: Part; graph: PartGraph; detail: Detail; shadows: boolean }
 
 /** 一個零件 = 一個 group（位置/旋轉/爆炸/拆下動畫）+ 它的模型 + 遞迴的子件 */
 export function PartNode({ part, graph, detail, shadows }: Props) {
   const ref = useRef<THREE.Group>(null)
+  const enclosed = isEnclosed(part)
   // 審查 S5：一個節點只訂閱一次（useShallow），不要 11 個 selector；163 個零件 × 11 = 1,800 個 listener，
   // 滑鼠掃過零件時每次 hover() 都要跑完它們。hint 只取「有沒有擋到我」的 token，不訂閱整個物件。
-  const { selected, hovered, removed, parentRemoved, blockedToken, bodyMode, sysVis, shellGhost, stage, postfx } = useAppStore(useShallow(s => ({
+  const { selected, hovered, removed, parentRemoved, blockedToken, bodyMode, sysVis, shellGhost, stage, postfx, sealed } = useAppStore(useShallow(s => ({
     selected: s.selectedId === part.id,
     hovered: s.hoveredId === part.id,
     removed: s.removedIds.has(part.id),
@@ -111,12 +127,13 @@ export function PartNode({ part, graph, detail, shadows }: Props) {
     shellGhost: s.anim !== null,
     stage: s.stage,
     postfx: s.postfx,   // E2：AO 開關改變時，透視的透明度倍率（ghostTuning）要重套
+    sealed: enclosed && isSealed(s),
   })))
   const registry = useContext(PartRegistryCtx)
   const children = graph.children.get(part.id) ?? []
 
   const isBody = part.system === 'body'
-  const vis: SysVis = isBody ? (bodyMode === 'solid' ? sysVis : bodyMode === 'xray' ? 'ghost' : 'hide') : sysVis
+  const vis: SysVis = sealed ? 'hide' : isBody ? (bodyMode === 'solid' ? sysVis : bodyMode === 'xray' ? 'ghost' : 'hide') : sysVis
   const ignoreClicks = vis !== 'show'   // 透視/隱藏的零件不吃點擊，才點得到後面的東西
 
   // 被擋住時閃紅色 2.5 秒

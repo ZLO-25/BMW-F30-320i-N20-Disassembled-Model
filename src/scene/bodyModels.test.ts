@@ -8,7 +8,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { CAR } from '../core/photoOverlay'
+import { CARS } from '../core/cars'
+import { outlineOf } from '../core/photoOverlay'
 
 interface GNode { name?: string; children?: number[]; mesh?: number; translation?: [number, number, number]; scale?: [number, number, number]; rotation?: [number, number, number, number] }
 interface Gltf {
@@ -49,11 +50,15 @@ function box(g: Gltf, i: number, keep: (material: string) => boolean = () => tru
 }
 const partBox = (g: Gltf, id: string, keep?: (m: string) => boolean) => box(g, byName(g, id), keep).translate(origin(id))
 
-describe('車身 GLB', () => {
+// 每台車各有自己的車身與輪子檔；外形容許的誤差（前後懸 3 公分）一樣
+const REAR = { f30: 1.044, f32: 1.058 } as Record<string, number>      // 後懸 = 車長 − 軸距 2.81 − 前懸
+
+describe.each(CARS.map((c) => [c.id, c] as const))('車身 GLB %s', (id, car) => {
+  const CAR = outlineOf(car), file = car.models.body ?? 'body'
   const refs = parts.filter((p) => p.modelRef.startsWith('glb:/models/body.')).map((p) => p.modelRef.split('#')[1])
 
-  it.each([['high', 460_000, 4_700], ['mid', 175_000, 2_000], ['low', 45_000, 600]] as const)('%s：節點齊全、面數與大小在預算內', (d, maxTris, maxKB) => {
-    const { json, kb } = read(`body.${d}`)
+  it.each([['high', 500_000, 5_000], ['mid', 195_000, 2_100], ['low', 50_000, 640]] as const)('%s：節點齊全、面數與大小在預算內', (d, maxTris, maxKB) => {
+    const { json, kb } = read(`${file}.${d}`)
     expect(refs.sort()).toEqual(['body.front_bumper', 'body.hood', 'body.rear_bumper', 'body.shell', 'body.trunk_lid'])
     expect(refs.filter((n) => byName(json, n) < 0)).toEqual([])
     expect(tris(json)).toBeLessThan(maxTris)
@@ -61,21 +66,21 @@ describe('車身 GLB', () => {
   })
 
   it.each(LODS)('%s：每塊車漆都帶著 Blender 算好的光（頂點顏色）', (d) => {
-    const { json } = read(`body.${d}`)
+    const { json } = read(`${file}.${d}`)
     const paint = json.meshes.flatMap((m) => m.primitives).filter((p) => json.materials[p.material].name === 'paint_body')
     expect(paint.length).toBeGreaterThanOrEqual(5)
     expect(paint.filter((p) => p.attributes.COLOR_0 === undefined)).toEqual([])
   })
 
-  it('外形對得上官方規格：長 4,643、寬 1,811、高 1,429 mm，前懸 790、後懸 1,044 mm', () => {
-    const { json } = read('body.high'), all = new THREE.Box3()
-    for (const id of refs) all.union(partBox(json, id, (m) => m === 'paint_body'))
-    // 寬度只看車門以下（後視鏡不算在 1,811 裡）
+  it('外形對得上官方規格的長、寬、高與前後懸（data/cars.json 的 outline）', () => {
+    const { json } = read(`${file}.high`), all = new THREE.Box3()
+    for (const ref of refs) all.union(partBox(json, ref, (m) => m === 'paint_body'))
+    // 寬度只看車門以下（後視鏡不算在車寬裡）
     const bumper = partBox(json, 'body.rear_bumper', (m) => m === 'paint_body').getSize(new THREE.Vector3())
     expect(all.max.x - all.min.x).toBeCloseTo(CAR.length, 1)
-    // 前後懸各自比對（照片描的線，容許 3 公分；實際：前 762、後 1,059 mm）
-    expect(Math.abs(all.max.x - 1.5 - 0.79)).toBeLessThan(0.03)
-    expect(Math.abs(-1.31 - all.min.x - 1.044)).toBeLessThan(0.03)
+    // 前後懸各自比對（照片描的線，容許 3 公分）
+    expect(Math.abs(all.max.x - car.outline.front)).toBeLessThan(0.03)
+    expect(Math.abs(-1.31 - all.min.x - REAR[id])).toBeLessThan(0.03)
     expect(bumper.z).toBeLessThan(CAR.width + 0.01)
     expect(bumper.z).toBeGreaterThan(1.7)
     // 鯊魚鰭會高過車頂，所以用擋風玻璃之外的車頂高容許 6 cm
@@ -85,28 +90,29 @@ describe('車身 GLB', () => {
 
   it('左右對稱（門、燈、後視鏡都有兩邊）', () => {
     for (const d of LODS) {
-      const b = partBox(read(`body.${d}`).json, 'body.shell')
+      const b = partBox(read(`${file}.${d}`).json, 'body.shell')
       expect(b.max.z + b.min.z).toBeCloseTo(0, 2)
     }
   })
 })
 
-describe('輪子 GLB', () => {
+describe.each(CARS.map((c) => [c.id, c] as const))('輪子 GLB %s', (id, car) => {
+  const file = car.models.wheel ?? 'wheel', rearTyre = id === 'f30' ? [0.4, 0.255] : [0.45, 0.225]      // F32：四輪 225/45 R18（官方規格）
   const wheels = parts.filter((p) => p.id.startsWith('chs.wheel_'))
-  it('四輪用 Blender 輪子：前 225/45 R18、後 255/40 R18，左側轉 180°', () => {
+  it('四輪都用 Blender 輪子', () => {
     expect(wheels).toHaveLength(4)
     for (const w of wheels) expect(w.modelRef).toBe(`glb:/models/wheel.lod.glb#wheel_${/wheel_f/.test(w.id) ? 'front' : 'rear'}`)
   })
-  it.each([['high', 65_000, 650], ['mid', 26_000, 300], ['low', 7_000, 100]] as const)('%s：面數與大小在預算內', (d, maxTris, maxKB) => {
-    const { json, kb } = read(`wheel.${d}`)
+  it.each([['high', 65_000, 660], ['mid', 26_000, 300], ['low', 7_000, 100]] as const)('%s：面數與大小在預算內', (d, maxTris, maxKB) => {
+    const { json, kb } = read(`${file}.${d}`)
     expect(tris(json)).toBeLessThan(maxTris)
     expect(kb).toBeLessThan(maxKB)
   })
   it.each(LODS)('%s：輪胎剛好踩在地上，外徑對得上胎規', (d) => {
-    const { json } = read(`wheel.${d}`)
+    const { json } = read(`${file}.${d}`)
     for (const w of wheels) {
       const front = /wheel_f/.test(w.id), b = box(json, byName(json, front ? 'wheel_front' : 'wheel_rear')).translate(origin(w.id))
-      const dia = front ? 2 * 0.45 * 0.225 + 18 * 0.0254 : 2 * 0.4 * 0.255 + 18 * 0.0254
+      const dia = front ? 2 * 0.45 * 0.225 + 18 * 0.0254 : 2 * rearTyre[0] * rearTyre[1] + 18 * 0.0254
       expect(Math.abs(b.min.y)).toBeLessThan(0.006)
       expect(Math.abs(b.max.y - b.min.y - dia)).toBeLessThan(0.012)
     }

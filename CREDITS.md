@@ -4,7 +4,7 @@
 
 ## 3D 模型
 
-目前沒有使用任何外部模型。零件是程式化建模（procedural），引擎室外觀件、車身、輪子（`public/models/bay.*.glb`、`body.*.glb`、`wheel.*.glb`）是本專案用 Blender 自己建的，原始檔在 `scripts/blender/`。車身是照車主自己拍的照片描線做的示意模型，不是原廠數據，也沒有放任何廠牌標誌。
+目前沒有使用任何外部模型。零件是程式化建模（procedural），引擎室外觀件、車身、輪子（`public/models/bay.*.glb`、`body.*.glb`、`wheel.*.glb`，F32 是同名加 `_f32`；底盤與引擎外部零件 `chassis.*.glb`、`engine.*.glb`）是本專案用 Blender 自己建的，原始檔在 `scripts/blender/`。F30 車身是照車主自己拍的照片描線，F32 車身是照 BMW 新聞中心公開照片描線（照片只拿來量外形，沒有放進網站或這個專案），都是示意模型，不是原廠數據，也沒有放任何廠牌標誌。
 候選清單見 `docs/MODEL_SOURCES.md`。
 
 | 模型 | 作者 | 授權 | 網址 | 用途 |

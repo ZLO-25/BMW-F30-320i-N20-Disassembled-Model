@@ -4,6 +4,7 @@ import { loadData } from '../../core/loadData'
 import type { Variant } from '../../core/partGraph'
 import { getProcedural } from './registry'
 import './index'
+import { loadGlbNodes } from '../glbForTest'
 import {
   ORIGIN_DOWNPIPE, ORIGIN_MID, ORIGIN_MUFFLER, J0, J1, J2, PIPE_R, MID_PATH, MUFFLER_INLET_PATH,
   DOWNPIPE_PATH, DOWNPIPE_TOP_PATH, MUFFLER_BOX_FRONT_X, type V3,
@@ -11,11 +12,12 @@ import {
 
 /**
  * 排氣：接點對得上、整條連續、車底段不穿過後軸 / 副車架。
- * 全部從「產生出來的網格」算，不是只比常數。場景用資料的 position / rotation / parent 組起來（同 PartNode）。
+ * 全部從「產生出來的網格」算，不是只比常數（底盤與引擎外部零件是 GLB，解開 mid 檔來算）。場景用資料的 position / rotation / parent 組起來（同 PartNode）。
  */
 const EXH = ['exh.downpipe_cat', 'exh.mid_section', 'exh.rear_muffler']
 const deg = (n: number) => (n * Math.PI) / 180
 const v3 = (p: V3) => new THREE.Vector3(...p)
+const GLB = { chassis: await loadGlbNodes('public/models/chassis.mid.glb'), engine: await loadGlbNodes('public/models/engine.mid.glb') }
 
 function buildScene(variant: Variant) {
   const d = loadData(variant)
@@ -32,6 +34,8 @@ function buildScene(variant: Variant) {
     groups.set(id, g)
     const gen = p.modelRef.startsWith('procedural:') ? getProcedural(p.modelRef.slice('procedural:'.length)) : undefined
     if (gen) g.add(gen('mid'))
+    const glb = /^glb:\/models\/(chassis|engine)\.lod\.glb#(.+)$/.exec(p.modelRef)
+    if (glb) g.add(GLB[glb[1] as keyof typeof GLB].get(glb[2])!.clone())
     ;(p.parent && d.graph.byId.has(p.parent) ? make(p.parent) : root).add(g)
     return g
   }
@@ -129,12 +133,14 @@ for (const variant of ['manual', 'auto'] as const) {
 
     it('車底段（J1 → 消音器箱體）不穿過 drv.* / chs.rear_* / chs.trans_crossmember 的任何 mesh', () => {
       const r = PIPE_R - 0.002
-      const obstacles: { id: string; box: THREE.Box3 }[] = []
+      // 一個零件的網格是合併過的，外框（AABB）會把中間的空洞也算進去，所以逐個三角形量距離
+      const obstacles: { id: string; tri: THREE.Triangle; box: THREE.Box3 }[] = []
+      const parts = new Set<string>()
       for (const [id, g] of groups) {
         if (!(id.startsWith('drv.') || id.startsWith('chs.rear_') || id === 'chs.trans_crossmember')) continue
-        for (const m of ownMeshes(g)) obstacles.push({ id, box: new THREE.Box3().setFromObject(m, true) })
+        for (const m of ownMeshes(g)) for (const tri of worldTris(m)) { obstacles.push({ id, tri, box: new THREE.Box3().setFromPoints([tri.a, tri.b, tri.c]) }); parts.add(id) }
       }
-      expect(obstacles.length).toBeGreaterThan(10)
+      expect(parts.size).toBeGreaterThan(10)
       // 中心線用「零件實際的世界矩陣」轉出來，所以資料裡的 position 被改動時這裡會跟著動
       const viaPart = (id: string, origin: V3, pts: V3[]) =>
         pts.map(p => groups.get(id)!.localToWorld(v3(p).sub(v3(origin))).toArray() as unknown as V3)
@@ -143,10 +149,10 @@ for (const variant of ['manual', 'auto'] as const) {
         ...sampleCurve(viaPart('exh.rear_muffler', ORIGIN_MUFFLER, MUFFLER_INLET_PATH), 0.02),
       ].filter(p => p.x >= MUFFLER_BOX_FRONT_X)
       const hits = new Set<string>()
-      const sphere = new THREE.Sphere()
+      const sphere = new THREE.Sphere(), tmp = new THREE.Vector3()
       for (const p of run) {
         sphere.set(p, r)
-        for (const o of obstacles) if (o.box.intersectsSphere(sphere)) hits.add(`${o.id} @x=${p.x.toFixed(2)}`)
+        for (const o of obstacles) if (o.box.intersectsSphere(sphere) && o.tri.closestPointToPoint(p, tmp).distanceTo(p) < r) hits.add(`${o.id} @x=${p.x.toFixed(2)}`)
       }
       expect([...hits]).toEqual([])
     })

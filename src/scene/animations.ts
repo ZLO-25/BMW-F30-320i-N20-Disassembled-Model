@@ -87,7 +87,7 @@ export function resetAnim(get: AnimCtx['get']) {
     const o = get(id)
     if (!o) continue
     glow(o, OFF, 0)
-    o.traverse((m) => { if (m.name === 'spin') m.rotation.x = 0 })
+    o.traverse((m) => { if (m.name === 'spin' || m.name.startsWith('spin_')) m.rotation.x = 0 })
     const ring = byName(o, 'ring'); if (ring) ring.position.x = 0.006
     const fingers = byName(o, 'fingers'); if (fingers) fingers.children.forEach(f => { f.rotation.z = 0.25 })
     const bearing = byName(o, 'bearing'); if (bearing) bearing.position.x = 0
@@ -312,14 +312,15 @@ export const engineStatus = () => {
 }
 const LIFT = 0.008                      // 氣門開度（視覺值）
 const STROKE_GLOW: Partial<Record<Stroke, THREE.Color>> = { power: new THREE.Color(0xff6a00), intake: new THREE.Color(0x2a7fff) }
-const ENGINE_SPIN: [string, number][] = [
+const ENGINE_SPIN: [part: string, ratio: number, node?: string][] = [
   ['eng.block.crankshaft', 1], ['eng.front.vibration_damper', 1], ['trans.manual.dmf', 1], ['trans.auto.flexplate', 1],
   ['eng.head.camshaft_intake', 0.5], ['eng.head.camshaft_exhaust', 0.5], ['eng.timing.vanos_intake', 0.5], ['eng.timing.vanos_exhaust', 0.5],
-  ['eng.acc.alternator', 0.08 / 0.03], ['eng.acc.ac_compressor', 0.08 / 0.055],   // 皮帶盤半徑比（示意尺寸）
+  // 發電機、壓縮機只有皮帶盤會轉（外殼鎖在引擎上）；皮帶盤半徑比（示意尺寸）
+  ['eng.acc.alternator', 0.08 / 0.03, 'spin_alternator'], ['eng.acc.ac_compressor', 0.08 / 0.055, 'spin_ac'],
 ]
 /** 把引擎擺到曲軸角 a（弧度）的樣子 */
 export function poseEngine(get: AnimCtx['get'], a: number, glowOn = true) {
-  for (const [id, k] of ENGINE_SPIN) { const o = get(id); if (o) o.rotation.x = a * k }
+  for (const [id, k, node] of ENGINE_SPIN) { const o = node ? byName(get(id), node) : get(id); if (o) o.rotation.x = a * k }
   const bal = get('eng.block.balance_shafts')
   for (const i of [0, 1]) { const b = byName(bal, `bal_${i}`); if (b) b.rotation.x = (i ? 2 : -2) * a }
   const set = get('eng.block.piston_rod_set')
@@ -354,8 +355,8 @@ const engineRunning: AnimDef = {
   id: 'engine_running', variant: 'both', control: 'rpm',
   title: { zh: '引擎運轉：四行程與轉動件', en: 'Engine running: four strokes and moving parts' },
   desc: {
-    zh: '曲軸轉兩圈，每一缸各完成一次「進氣 → 壓縮 → 做功 → 排氣」。四缸輪流點火，所以任何時候都有一缸在做功。火星塞在活塞到頂（上死點）之前就跳火，因為火焰燒過去需要時間；轉速越高，點得越早。正常燃燒不是爆炸，而是一顆火球從火星塞往外很快地燒過整個汽缸，壓力在上死點後一點點最高，推著活塞往下。一般速度下每秒點火太多次，畫面上看到的是平均的輝光；開「慢動作」才看得到每一次跳火、火焰長大、氣體降溫。凸輪軸轉速是曲軸的一半，平衡軸是兩倍（反向轉、抵銷四缸引擎的二次振動）。點火時機、燃燒速度與壓力是教科書模型（示意）；點火順序 1-3-4-2 是直列四缸常見的順序（N20 原廠資料待查證）；氣門正時簡化成整個行程開著。',
-    en: 'In two crank turns every cylinder completes intake → compression → power → exhaust once. The four cylinders fire in turn, so one is always on its power stroke. The plug fires before the piston reaches the top (TDC) because the flame needs time to burn across; the higher the rpm, the earlier it fires. Normal combustion is not an explosion: a flame ball spreads quickly out from the plug across the cylinder, and pressure peaks just after TDC, pushing the piston down. At normal speed there are too many firings per second to show, so you see an averaged glow; turn on slow motion to see each spark, the flame growing and the gas cooling. The camshafts turn at half crank speed, the balance shafts at twice (counter-rotating to cancel the four-cylinder second-order shake). Spark timing, burn rate and pressure come from a textbook model (illustrative); the 1-3-4-2 firing order is the usual inline-four order (N20 factory figure unverified); valve timing is simplified to open for the whole stroke.',
+    zh: '曲軸轉兩圈，每一缸各完成一次「進氣 → 壓縮 → 做功 → 排氣」。四缸輪流點火，所以任何時候都有一缸在做功。火星塞在活塞到頂（上死點）之前就跳火，因為火焰燒過去需要時間；轉速越高，點得越早。正常燃燒不是爆炸，而是一顆火球從火星塞往外很快地燒過整個汽缸，壓力在上死點後一點點最高，推著活塞往下。一般速度下每秒點火太多次，畫面上看到的是平均的輝光；開「慢動作」才看得到每一次跳火、火焰長大、氣體降溫。凸輪軸轉速是曲軸的一半，平衡軸是兩倍（反向轉、抵銷四缸引擎的二次振動）。點火時機、燃燒速度與壓力是教科書模型（示意）；點火順序 1-3-4-2 來自 BMW 訓練教材 ST1111 第 106 頁的排氣順序圖；氣門正時簡化成整個行程開著。',
+    en: 'In two crank turns every cylinder completes intake → compression → power → exhaust once. The four cylinders fire in turn, so one is always on its power stroke. The plug fires before the piston reaches the top (TDC) because the flame needs time to burn across; the higher the rpm, the earlier it fires. Normal combustion is not an explosion: a flame ball spreads quickly out from the plug across the cylinder, and pressure peaks just after TDC, pushing the piston down. At normal speed there are too many firings per second to show, so you see an averaged glow; turn on slow motion to see each spark, the flame growing and the gas cooling. The camshafts turn at half crank speed, the balance shafts at twice (counter-rotating to cancel the four-cylinder second-order shake). Spark timing, burn rate and pressure come from a textbook model (illustrative); the 1-3-4-2 firing order comes from the exhaust-sequence chart in BMW training manual ST1111, p. 106; valve timing is simplified to open for the whole stroke.',
   },
   sliderLabels: [{ zh: '低轉速', en: 'Low rpm' }, { zh: '7,000 rpm 紅線', en: '7,000 rpm redline' }],
   parts: ['eng.block.crankshaft', 'eng.block.piston_rod_set', 'eng.head.camshaft_intake', 'eng.head.camshaft_exhaust', 'eng.head.valves', 'eng.block.balance_shafts', 'eng.front.vibration_damper', 'eng.acc.alternator', 'eng.acc.ac_compressor', 'eng.timing.vanos_intake', 'eng.timing.vanos_exhaust', 'trans.manual.dmf', 'trans.auto.flexplate'],

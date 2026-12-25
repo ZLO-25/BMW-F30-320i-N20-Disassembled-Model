@@ -194,7 +194,7 @@
   "url": "https://ia600902.us.archive.org/26/items/BMWTechnicalTrainingDocuments/ST1111%20N20%20Engine/N20%20Engine.pdf",
   "type": "oem",
   "accessed": "2026-11-02",
-  "note": "原廠訓練教材（archive.org 副本）。用到：高壓油泵由排氣凸輪軸驅動（p.17/52/90）、機油泵為可變排量滑塊泵、裝在平衡軸殼體飛輪側、由第一根平衡軸齒輪帶動（p.72）、平衡軸上下疊、齒形鏈驅動（p.7, 46–47）、真空泵由進氣凸輪軸第四軸承供油（p.70）、電子水泵 400 W（p.95）、N20B20O0 壓縮比 10.0:1（p.5）、正時鏈在前方（p.43）。"
+  "note": "原廠訓練教材（archive.org 副本）。用到：高壓油泵由排氣凸輪軸驅動（p.17/52/90）、機油泵為可變排量滑塊泵、裝在平衡軸殼體飛輪側、由第一根平衡軸齒輪帶動（p.72）、平衡軸上下疊、齒形鏈驅動（p.7, 46–47）、真空泵由進氣凸輪軸第四軸承供油（p.70）、電子水泵 400 W（p.95）、N20B20O0 壓縮比 10.0:1（p.5）、正時鏈在前方（p.43）、氣門室蓋與曲軸箱通風（p.19）、皮帶傳動（p.64）、DME 裝在進氣歧管上、隔一片散熱板（p.102–103）、渦輪的真空洩壓閥與電動洩氣閥（p.104）、排氣門依 1-3-4-2 打開 = 點火順序（p.106）。"
  },
  {
   "id": "fcp_n20_hpfp",
@@ -299,5 +299,61 @@
   "type": "parts_catalog",
   "accessed": "2026-11-15",
   "note": "手排車的離合器與煞車踏板總成（同一支撐梁，附煞車／離合器開關位置）；沒寫鉸鏈形式與尺寸。"
+ },
+ {
+  "id": "bmwblog_f32_paints_2013",
+  "title": "BMWBLOG: Choose your favorite color for BMW 4 Series Coupe (2013-06-18)",
+  "url": "https://www.bmwblog.com/2013/06/18/choose-your-favorite-color-for-bmw-4-series-coupe",
+  "type": "media",
+  "accessed": "2026-12-25",
+  "note": "F32 發表時的 12 種車色名稱。沒有色碼，也沒寫各市場、各車型能不能選。"
+ },
+ {
+  "id": "automotivetouchup_4series_2015",
+  "title": "AutomotiveTouchup: 2015 BMW 4-Series paint codes",
+  "url": "https://www.automotivetouchup.com/touch-up-paint/bmw/2015/4-series",
+  "type": "parts_catalog",
+  "accessed": "2026-12-25",
+  "note": "補漆目錄：色名對色碼。目錄混了多種車型與特別色，不代表 420i 都能選。"
+ },
+ {
+  "id": "automotivetouchup_3series_2014",
+  "title": "AutomotiveTouchup: 2014 BMW 3-Series paint codes",
+  "url": "https://www.automotivetouchup.com/touch-up-paint/bmw/2014/3-series",
+  "type": "parts_catalog",
+  "accessed": "2026-12-25",
+  "note": "同上，3 系列 2014 年式；12 個色碼都列在裡面，但不代表台灣 320i 都能選。"
+ },
+ {
+  "id": "bmw_tw_f32_spec_2014",
+  "title": "汎德：4 系列 Coupé（F32）標準配備表（2014/01 印製，2013/11 以後生產）",
+  "url": null,
+  "type": "oem",
+  "accessed": "2026-12-25",
+  "note": "ZL 提供的 PDF。420i Coupé Sport Line：車長 4,638、寬 1,825、高 1,377、軸距 2,810 mm、車重 1,450 kg、1,997 c.c.、184 hp / 5,000 rpm、270 Nm / 1,250 rpm、0–100 km/h 7.3 秒、雙輻式 397 輪圈 8J×18、輪胎 225/45 R18、八速手自排、前雙接頭彈簧柱／後五連桿。Sport Line：亮黑窗框、亮黑水箱罩與進氣口飾條、黑色後視鏡外蓋（不加價選配）、亮黑尾管。"
+ },
+ {
+  "id": "bmw_tw_f30_spec_2015",
+  "title": "汎德：3 系列（F30）規格配備表（2015-01）",
+  "url": null,
+  "type": "oem",
+  "accessed": "2026-12-25",
+  "note": "ZL 提供的 PDF。"
+ },
+ {
+  "id": "bmw_press_420i_2013",
+  "title": "BMW Media Information：Specifications of the BMW 420i Coupé（10/2013，2013/11 起生產）",
+  "url": "https://newsroom.bmwgroup.com/global/specifications-bmw-4-series-coupe-valid-from-112013/",
+  "type": "oem",
+  "accessed": "2026-12-25",
+  "note": "4,638 / 1,825 / 1,377 mm、軸距 2,810、輪距 1,545 / 1,594 mm、油箱 60 l、機油 5.0 l、冷卻液 7.2（自排 7.5）l、車重 DIN 1,430（自排 1,450）kg、缸徑×行程 84.0 × 90.1 mm、壓縮比 11.0、184 hp / 5,000–6,250 rpm、270 Nm / 1,250–4,500 rpm。手排齒比 4.110 / 2.315 / 1.542 / 1.179 / 1.000 / 0.846、倒檔 3.727、終傳 3.077。"
+ },
+ {
+  "id": "bmw_press_f32_photos_2013",
+  "title": "BMW 官方新聞照片：4 系列 Coupé（F32，Sport Line 攝影棚照與細部照）",
+  "url": "https://newsroom.bmwgroup.com/",
+  "type": "manufacturer",
+  "accessed": "2026-12-25",
+  "note": "用五張攝影棚照反推相機位置後描線，做成 F32 外觀。照片只當參考，不放進網站與 repo。"
  }
 ]

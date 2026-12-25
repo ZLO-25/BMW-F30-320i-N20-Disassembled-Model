@@ -9,9 +9,8 @@ import {
   type TeardownState, type HistoryEntry,
 } from '../core/disassembly'
 import { needsBoltSteps } from '../core/boltSteps'
+import { DEFAULT_PAINT, parsePaints, pickCar } from '../core/cars'
 import { bodyModeToSee, type BodyMode, type RevealPart } from '../core/reveal'
-import type { PaintKey } from '../scene/procedural/registry'
-export const PAINT_KEYS = ['zl_white', 'blue', 'black', 'silver', 'red'] as const
 
 export type { BodyMode } from '../core/reveal'
 export type DrawerTab = 'parts' | 'anim' | 'learn' | 'maint'
@@ -114,9 +113,13 @@ interface AppState {
   sysVis: Record<string, SysVis>
   toolsOpen: boolean
   stage: Stage
-  /** R3 車漆顏色 */
-  paint: PaintKey
-  setPaint: (p: PaintKey) => void
+  /** 車款（data/cars.json 的 id） */
+  car: string
+  setCar: (id: string) => void
+  /** 每台車各記一個車色；paint 是目前這台的 */
+  paints: Record<string, string>
+  paint: string
+  setPaint: (id: string) => void
 
   // ── E2 畫質 ──
   qualityMode: QualityMode
@@ -229,6 +232,9 @@ const QUALITY_INIT = initialQuality({
 })
 const saveQuality = (mode: QualityMode, level: Level) => safeSet(QUALITY_KEY, JSON.stringify({ mode, level }))
 
+const CAR_INIT = pickCar(location.search, safeGet('n20.car.v1'))
+const PAINTS_INIT = parsePaints(safeGet('n20.paint.v2'), safeGet('n20.paint.v1'))
+
 let hintToken = 0
 const mkHint = (kind: Hint['kind'], target: string, ids: string[] = []): Hint => ({ kind, target, ids, token: ++hintToken })
 
@@ -279,7 +285,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   sysVis: {},
   toolsOpen: false,
   stage: safeGet('n20.stage.v1') === 'studio' ? 'studio' : 'workshop',
-  paint: (PAINT_KEYS as readonly string[]).includes(safeGet('n20.paint.v1') ?? '') ? safeGet('n20.paint.v1') as PaintKey : 'zl_white',
+  car: CAR_INIT,
+  paints: PAINTS_INIT,
+  paint: PAINTS_INIT[CAR_INIT] ?? DEFAULT_PAINT,
   qualityMode: QUALITY_INIT.mode,
   qualityLevel: QUALITY_INIT.level,
   qualityLocked: levelFromUrl(location.search) !== null,
@@ -444,7 +452,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   setPartsList: (partsList) => set({ partsList }),
   setTrayOpen: (trayOpen) => set({ trayOpen }),
   setStage: (stage) => { safeSet('n20.stage.v1', stage); set({ stage }) },
-  setPaint: (paint) => { safeSet('n20.paint.v1', paint); set({ paint }) },
+  setCar: (car) => { safeSet('n20.car.v1', car); set(s => ({ car, paint: s.paints[car] ?? DEFAULT_PAINT })) },
+  setPaint: (paint) => set(s => {
+    const paints = { ...s.paints, [s.car]: paint }
+    safeSet('n20.paint.v2', JSON.stringify(paints))
+    return { paints, paint }
+  }),
 
   // ── P5 ──
   setProgress: (progress) => { saveProgress(progress); set({ progress }) },

@@ -15,7 +15,6 @@ import * as THREE from 'three'
 import { registerProcedural, segs, mat, M, mesh, rbox, cylX, cylY, cylZ, tube, sprocket, type Detail } from './registry'
 
 const grp = (name = '', ...objs: THREE.Object3D[]) => { const g = new THREE.Group(); g.name = name; if (objs.length) g.add(...objs); return g }
-const shell = <T extends THREE.Object3D>(o: T): T => { o.userData.shell = true; return o }
 
 /** 空心圓盤（環）沿 X */
 const ringX = (d: Detail, rOut: number, rIn: number, thick: number) => {
@@ -34,26 +33,6 @@ function plateStack(d: Detail, rOut: number, rIn: number, n: number, pitch: numb
 }
 
 // ───────────────────────── 手排 ─────────────────────────
-registerProcedural('gearbox_manual_v1', (d) => {
-  const g = new THREE.Group()
-  const n = segs(d, 40, 20, 10)
-  // 鐘形殼：錐形
-  g.add(shell(mesh(new THREE.CylinderGeometry(0.105, 0.175, 0.16, n, 1, true).rotateZ(Math.PI / 2), M.castAl(), -0.08, 0, 0)))
-  const front = M.castAl(); front.side = THREE.DoubleSide
-  g.add(shell(mesh(ringX(d, 0.178, 0.09, 0.012), front, -0.002, 0, 0)))
-  // 主箱體：長方圓角 + 加強肋
-  g.add(shell(mesh(rbox(d, 0.44, 0.2, 0.19, 0.04), M.castAl(), -0.38, -0.01, 0)))
-  for (const x of [-0.25, -0.33, -0.41, -0.49]) g.add(shell(mesh(rbox(d, 0.012, 0.21, 0.2, 0.004), M.castAl(), x, -0.01, 0)))
-  // 尾段
-  g.add(shell(mesh(new THREE.CylinderGeometry(0.06, 0.085, 0.08, n).rotateZ(Math.PI / 2), M.castAl(), -0.64, 0, 0)))
-  // 排檔桿座、加油/洩油螺絲、支撐腳
-  g.add(mesh(rbox(d, 0.06, 0.03, 0.05, 0.006), M.castAl(), -0.42, 0.105, 0))
-  g.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.01, 6).rotateX(Math.PI / 2), M.steel(), -0.35, 0.02, 0.1))
-  g.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.01, 6).rotateX(Math.PI / 2), M.steel(), -0.35, -0.09, 0.1))
-  g.add(mesh(rbox(d, 0.08, 0.03, 0.12, 0.006), M.castAl(), -0.55, -0.12, 0))
-  g.add(mesh(rbox(d, 0.05, 0.03, 0.05, 0.006), M.rubber(), -0.55, -0.14, 0))
-  return g
-})
 
 registerProcedural('csc_v1', (d) => {
   const g = new THREE.Group()
@@ -71,11 +50,6 @@ registerProcedural('input_shaft_v1', (d) => {
   spin.add(mesh(sprocket(d, 0.03, 18, 0.018), M.steel(), -0.2, 0, 0))                // 常嚙合齒輪
   return grp('', spin)
 })
-
-registerProcedural('tail_housing_v1', (d) => grp('',
-  shell(mesh(new THREE.CylinderGeometry(0.05, 0.075, 0.09, segs(d, 32, 16, 8)).rotateZ(Math.PI / 2), M.castAl())),
-  mesh(ringX(d, 0.09, 0.05, 0.01), M.castAl(), 0.045, 0, 0),
-))
 
 registerProcedural('output_flange_v1', (d) => {
   const spin = grp('spin', mesh(cylX(d, 0.045, 0.014), M.steel()), mesh(cylX(d, 0.02, 0.03), M.steel(), 0.015, 0, 0))
@@ -263,23 +237,6 @@ registerProcedural('clutch_master_v2', (d) => {
 })
 
 // ───────────────────────── 自排 ─────────────────────────
-registerProcedural('gearbox_auto_v1', (d) => {
-  const g = new THREE.Group()
-  const n = segs(d, 40, 20, 10)
-  g.add(shell(mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.17, n, 1, true).rotateZ(Math.PI / 2), M.castAl(), -0.085, 0, 0)))
-  const front = M.castAl(); front.side = THREE.DoubleSide
-  g.add(shell(mesh(ringX(d, 0.183, 0.1, 0.012), front, -0.002, 0, 0)))
-  g.add(shell(mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.44, n).rotateZ(Math.PI / 2), M.castAl(), -0.39, 0, 0)))
-  for (const x of [-0.25, -0.33, -0.41, -0.49, -0.57]) g.add(shell(mesh(ringX(d, 0.125, 0.1, 0.01), M.castAl(), x, 0, 0)))
-  g.add(shell(mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.07, n).rotateZ(Math.PI / 2), M.castAl(), -0.645, 0, 0)))
-  // 油底殼安裝面、ATF 接頭、電氣接頭
-  g.add(mesh(rbox(d, 0.3, 0.02, 0.2, 0.006), M.castAl(), -0.38, -0.1, 0))
-  g.add(mesh(rbox(d, 0.05, 0.03, 0.04, 0.005), M.blackPlastic(), -0.3, 0.0, -0.12))
-  g.add(mesh(tube(d, [[-0.2, -0.05, 0.11], [-0.1, -0.03, 0.15], [0.05, 0.02, 0.17]], 0.006), M.steel()))   // 油冷管
-  g.add(mesh(rbox(d, 0.08, 0.03, 0.12, 0.006), M.castAl(), -0.56, -0.12, 0))
-  g.add(mesh(rbox(d, 0.05, 0.03, 0.05, 0.006), M.rubber(), -0.56, -0.14, 0))
-  return g
-})
 
 registerProcedural('torque_converter_v1', (d) => {
   const g = new THREE.Group()
@@ -318,15 +275,6 @@ registerProcedural('atf_pump_v1', (d) => grp('',
   mesh(sprocket(d, 0.03, 12, 0.012), M.steel(), 0.0, 0, 0),
   mesh(sprocket(d, 0.045, 18, 0.01), M.steel(), 0.018, 0, 0),
 ))
-
-registerProcedural('atf_pan_v1', (d) => {
-  const g = grp('', mesh(rbox(d, 0.3, 0.045, 0.2, 0.012), M.blackPlastic()))
-  g.add(mesh(rbox(d, 0.31, 0.006, 0.21, 0.003), M.blackPlastic(), 0, 0.024, 0))
-  for (const x of [-0.12, -0.04, 0.04, 0.12]) for (const z of [-0.085, 0.085]) g.add(mesh(cylY(d, 0.005, 0.008), M.machinedAl(), x, 0.03, z))
-  g.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.01, 6), M.steel(), 0.08, -0.025, 0.05))   // 油位 / 洩油螺絲
-  g.add(mesh(rbox(d, 0.12, 0.02, 0.1, 0.008), M.filter(), 0, 0.03, 0))                          // 內建濾網（示意）
-  return g
-})
 
 registerProcedural('mechatronic_v1', (d) => {
   const g = grp('', mesh(rbox(d, 0.26, 0.035, 0.17, 0.006), M.machinedAl()))

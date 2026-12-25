@@ -1,5 +1,5 @@
 {
- "when": "2026-12-22T22:15:28.747Z",
+ "when": "2026-12-25T00:52:23.257Z",
  "chunks": {
   "CombustionFx": {
    "rawKB": 7,
@@ -26,8 +26,8 @@
    "gzipKB": 0
   },
   "index": {
-   "rawKB": 494,
-   "gzipKB": 154
+   "rawKB": 489,
+   "gzipKB": 153
   },
   "learnData": {
    "rawKB": 114,
@@ -46,162 +46,162 @@
    "gzipKB": 0
   },
   "vendor": {
-   "rawKB": 616,
-   "gzipKB": 190
+   "rawKB": 620,
+   "gzipKB": 191
   }
  },
  "runs": {
   "high": {
-   "msToStats": 3470,
-   "fps": 2,
-   "calls": 810,
-   "callsMin": 810,
-   "triangles": 2207622,
-   "geometries": 509,
+   "msToStats": 2403,
+   "fps": 1,
+   "calls": 633,
+   "callsMin": 82,
+   "triangles": 3604388,
+   "geometries": 420,
    "dpr": 1,
-   "frameMsP50": 337.5,
-   "frameMsP95": 1036.6,
-   "programs": 57,
+   "frameMsP50": 160.7,
+   "frameMsP95": 1068.4,
+   "programs": 44,
    "textures": 49,
-   "renders": 8,
-   "heapMB": 112,
+   "renders": 9,
+   "heapMB": 102,
    "longTasks": {
-    "count": 11,
-    "longestMs": 3897
+    "count": 12,
+    "longestMs": 2953
    },
    "scene": {
-    "meshes": 523,
-    "triangles": 1330128
+    "meshes": 658,
+    "triangles": 1976961
    },
    "idleRendersIn3s": 0,
    "moving": {
-    "frames": 8,
-    "p50": 867,
-    "p95": 917
+    "frames": 10,
+    "p50": 733,
+    "p95": 850
    },
-   "callsMinAfterMoving": 558,
+   "callsMinAfterMoving": 82,
    "pickMs": {
-    "ms": 0.9199999999875824,
-    "hits": 19.266666666666666,
+    "ms": 1.1099999999937913,
+    "hits": 17.466666666666665,
     "bvh": {
-     "built": 497,
-     "ms": 641.3999999994412,
+     "built": 523,
+     "ms": 848.7000000020489,
      "queued": 0
     }
    },
    "zoomIn": {
-    "programsFar": 57,
-    "programsNear": 57
+    "programsFar": 44,
+    "programsNear": 44
    },
    "switch6": {
     "texturesBefore": 49,
     "texturesAfter": 49,
-    "geometriesBefore": 509,
-    "geometriesAfter": 509
+    "geometriesBefore": 420,
+    "geometriesAfter": 420
    }
   },
   "mid": {
-   "msToStats": 3161,
-   "fps": 5,
-   "calls": 502,
-   "callsMin": 389,
-   "triangles": 476454,
-   "geometries": 488,
+   "msToStats": 2447,
+   "fps": 4,
+   "calls": 43,
+   "callsMin": 61,
+   "triangles": 630397,
+   "geometries": 414,
    "dpr": 1,
-   "frameMsP50": 217.4,
-   "frameMsP95": 893.1,
-   "programs": 28,
+   "frameMsP50": 142,
+   "frameMsP95": 1348.3,
+   "programs": 23,
    "textures": 13,
-   "renders": 12,
-   "heapMB": 65,
+   "renders": 16,
+   "heapMB": 71,
    "longTasks": {
-    "count": 16,
-    "longestMs": 2149
+    "count": 20,
+    "longestMs": 1651
    },
    "scene": {
-    "meshes": 502,
-    "triangles": 475878
+    "meshes": 634,
+    "triangles": 700133
    },
    "idleRendersIn3s": 0,
    "moving": {
-    "frames": 27,
-    "p50": 233,
+    "frames": 31,
+    "p50": 200,
     "p95": 250
    },
-   "callsMinAfterMoving": 503,
+   "callsMinAfterMoving": 518,
    "pickMs": {
-    "ms": 0.8100000000248353,
-    "hits": 8.666666666666666,
+    "ms": 1.45,
+    "hits": 10.4,
     "bvh": {
-     "built": 383,
-     "ms": 269.9999999962747,
+     "built": 456,
+     "ms": 290.30000000074506,
      "queued": 0
     }
    },
    "zoomIn": {
-    "programsFar": 28,
-    "programsNear": 28
+    "programsFar": 23,
+    "programsNear": 23
    },
    "switch6": {
     "texturesBefore": 13,
     "texturesAfter": 13,
-    "geometriesBefore": 488,
-    "geometriesAfter": 488
+    "geometriesBefore": 414,
+    "geometriesAfter": 414
    }
   },
   "low": {
-   "msToStats": 2858,
-   "fps": 1,
-   "calls": 494,
-   "callsMin": 387,
-   "triangles": 146623,
-   "geometries": 480,
+   "msToStats": 2161,
+   "fps": 6,
+   "calls": 43,
+   "callsMin": 61,
+   "triangles": 182793,
+   "geometries": 365,
    "dpr": 1,
-   "frameMsP50": 230.3,
-   "frameMsP95": 1320.5,
-   "programs": 27,
+   "frameMsP50": 146.6,
+   "frameMsP95": 1470.6,
+   "programs": 23,
    "textures": 13,
-   "renders": 10,
-   "heapMB": 50,
+   "renders": 15,
+   "heapMB": 45,
    "longTasks": {
-    "count": 14,
-    "longestMs": 2073
+    "count": 18,
+    "longestMs": 1522
    },
    "scene": {
-    "meshes": 494,
-    "triangles": 146407
+    "meshes": 575,
+    "triangles": 208737
    },
    "idleRendersIn3s": 0,
    "moving": {
-    "frames": 38,
-    "p50": 167,
-    "p95": 217
+    "frames": 44,
+    "p50": 133,
+    "p95": 183
    },
-   "callsMinAfterMoving": 490,
+   "callsMinAfterMoving": 422,
    "pickMs": {
-    "ms": 0.7466666666480403,
-    "hits": 9.333333333333334,
+    "ms": 1.5766666666604578,
+    "hits": 11,
     "bvh": {
-     "built": 308,
-     "ms": 69.89999999850988,
+     "built": 357,
+     "ms": 96.59999999869615,
      "queued": 0
     }
    },
    "zoomIn": {
-    "programsFar": 27,
-    "programsNear": 27
+    "programsFar": 23,
+    "programsNear": 23
    },
    "switch6": {
     "texturesBefore": 13,
     "texturesAfter": 13,
-    "geometriesBefore": 480,
-    "geometriesAfter": 480
+    "geometriesBefore": 365,
+    "geometriesAfter": 365
    }
   }
  },
  "pickNoBvh": {
-  "ms": 11.273333333339542,
-  "hits": 3.8,
+  "ms": 10.646666666679085,
+  "hits": 12.533333333333333,
   "bvh": {
    "built": 0,
    "ms": 0,

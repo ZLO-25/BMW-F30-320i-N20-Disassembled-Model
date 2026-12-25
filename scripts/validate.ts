@@ -2,9 +2,9 @@
  * npm run validate — 檢查 data/ 下所有 JSON 的格式與相依圖。
  * 有錯誤就以非 0 結束，CI 或建置前可以擋下壞資料。
  */
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { PartFile, ToolFile, SourceFile, ProcedureFile, QuizFile, LevelFile, MaintenanceFile, ScenarioFile, type Part } from '../src/core/schema'
+import { PartFile, ToolFile, SourceFile, ProcedureFile, QuizFile, LevelFile, MaintenanceFile, ScenarioFile, CarFile, PaintFile, type Part } from '../src/core/schema'
 import { validateGraph } from '../src/core/partGraph'
 
 const root = join(import.meta.dirname, '..', 'data')
@@ -41,6 +41,26 @@ for (const p of parts) {
   for (const pn of p.partNumbers) checkSource(`${p.id}.partNumbers`, pn.source)
   checkSource(`${p.id}.shape`, p.shape.source)
   if (p.shape.basis !== 'schematic' && !p.shape.source) fail(`${p.id}.shape：外形依據是 ${p.shape.basis}，要填 source`)
+}
+
+// ── 車款與車色：引用的零件、模型檔、來源都要存在 ──
+const cars = CarFile.safeParse(readJson(join(root, 'cars.json')))
+if (!cars.success) for (const i of cars.error.issues) fail(`cars.json ${i.path.join('.')}: ${i.message}`)
+for (const c of cars.success ? cars.data : []) {
+  checkSource(`車款 ${c.id}.outline`, c.outline.source)
+  for (const f of Object.values(c.models)) for (const d of ['high', 'mid', 'low']) if (!existsSync(join(root, '..', 'public', 'models', `${f}.${d}.glb`))) fail(`車款 ${c.id}：找不到 public/models/${f}.${d}.glb`)
+  if (!existsSync(join(root, '..', 'public', 'env', c.groundShadow))) fail(`車款 ${c.id}：找不到 public/env/${c.groundShadow}`)
+  for (const [id, o] of Object.entries(c.parts)) {
+    if (!parts.some(p => p.id === id)) fail(`車款 ${c.id}：零件 ${id} 不存在`)
+    for (const s of o.specs ?? []) checkSource(`車款 ${c.id} ${id}.specs.${s.key}`, s.source)
+    if (o.shape) { checkSource(`車款 ${c.id} ${id}.shape`, o.shape.source); if (o.shape.basis !== 'schematic' && !o.shape.source) fail(`車款 ${c.id} ${id}.shape：要填 source`) }
+  }
+}
+const paints = PaintFile.safeParse(readJson(join(root, 'paints.json')))
+if (!paints.success) for (const i of paints.error.issues) fail(`paints.json ${i.path.join('.')}: ${i.message}`)
+for (const p of paints.success ? paints.data : []) {
+  if (!p.sources.length) fail(`車色 ${p.id}：色名與色碼要有來源`)
+  for (const s of p.sources) checkSource(`車色 ${p.id}`, s)
 }
 
 const toolIds = new Set((tools.success ? tools.data : []).map(t => t.id))
@@ -139,6 +159,6 @@ for (const v of ['manual', 'auto'] as const) {
 }
 for (const l of (levels.success ? levels.data : [])) for (const g of l.goals) if (g.kind === 'scenario' && g.ref && !scnIds.has(g.ref)) fail(`Lv${l.id}：情境 ${g.ref} 不存在`)
 
-console.log(`檢查了 ${parts.length} 個零件、${toolIds.size} 個工具、${sourceIds.size} 個來源、${nProc} 個導覽、${nQuiz} 題測驗、${nMnt} 項保養（手排 ${mntPerVariant.manual} / 自排 ${mntPerVariant.auto}）、${nScn} 個情境（手排 ${scnPerVariant.manual} / 自排 ${scnPerVariant.auto}）`)
+console.log(`檢查了 ${parts.length} 個零件、${toolIds.size} 個工具、${sourceIds.size} 個來源、${nProc} 個導覽、${nQuiz} 題測驗、${nMnt} 項保養（手排 ${mntPerVariant.manual} / 自排 ${mntPerVariant.auto}）、${nScn} 個情境（手排 ${scnPerVariant.manual} / 自排 ${scnPerVariant.auto}）、${cars.success ? cars.data.length : 0} 台車、${paints.success ? paints.data.length : 0} 種車色`)
 if (errors) { console.error(`\n${errors} 個錯誤`); process.exit(1) }
 console.log('✓ 資料全部通過')

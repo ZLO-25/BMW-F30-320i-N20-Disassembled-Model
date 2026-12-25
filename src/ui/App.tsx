@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { loadData } from '../core/loadData'
-import { ui } from '../core/i18n'
+import { fmt, ui } from '../core/i18n'
+import { carById } from '../core/cars'
 import { useAppStore, type DrawerTab } from '../store/useAppStore'
 import { Scene } from '../scene/Scene'
 import { PartsPanel } from './PartsPanel'
@@ -10,6 +11,7 @@ import { QualityToast } from './QualityToast'
 import { HintToast } from './HintToast'
 import { ViewBar } from './ViewBar'
 import { SettingsMenu } from './SettingsMenu'
+import { CarPicker } from './CarPicker'
 import { VariantModal } from './VariantModal'
 import { AnimPanel } from './AnimPanel'
 import { MistakeModal } from './MistakeModal'
@@ -37,7 +39,8 @@ export function App() {
 function AppBody() {
   const overlayOpen = useOverlayStore(s => s.panelOpen)
   const variant = useAppStore(s => s.variant)
-  const data = useMemo(() => loadData(variant ?? 'auto'), [variant])
+  const car = useAppStore(s => s.car)
+  const data = useMemo(() => loadData(variant ?? 'auto', car), [variant, car])
   const lang = useAppStore(s => s.lang)
   const setVariantModalOpen = useAppStore(s => s.setVariantModalOpen)
   const drawerOpen = useAppStore(s => s.drawerOpen)
@@ -76,7 +79,7 @@ function AppBody() {
   return (
     <div className="app">
       <header className="topbar">
-        <h1><span className="title-full">{ui('appTitle', lang)}</span><span className="title-short">{ui('appTitleShort', lang)}</span></h1>
+        <h1><span className="title-full">{fmt(ui('appTitle', lang), { car: carById(car).short })}</span><span className="title-short">{fmt(ui('appTitleShort', lang), { car: carById(car).short })}</span></h1>
         <div className="topbar-actions">
           <button className="variant-btn" onClick={() => setVariantModalOpen(true)} title={ui('variantLabel', lang)} aria-haspopup="dialog"
             aria-label={`${ui('variantLabel', lang)}：${ui(variant === 'manual' ? 'variantManual' : 'variantAuto', lang)}`}>{ui(variant === 'manual' ? 'variantManual' : 'variantAuto', lang)} <span aria-hidden>▾</span></button>
@@ -96,6 +99,7 @@ function AppBody() {
           {WEBGL ? <Scene data={data} /> : <div className="nowebgl"><p>{ui('noWebgl', lang)}</p></div>}
           <HintToast data={data} />
           <QualityToast />
+          <CarPicker />
           <TrayChip data={data} />
           <ViewBar data={data} />
           {overlayOpen && WEBGL && <Suspense fallback={null}><PhotoOverlay /></Suspense>}

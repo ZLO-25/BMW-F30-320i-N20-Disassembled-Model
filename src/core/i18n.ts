@@ -8,7 +8,7 @@ export const t = (b: Bilingual | null | undefined, lang: Lang): string => (b ? b
 export const partName = (b: Bilingual): string => `${b.zh} / ${b.en}`
 
 const UI = {
-  appTitle: { zh: 'F30 320i（N20）互動式拆解教學', en: 'F30 320i (N20) Interactive Teardown' },
+  appTitle: { zh: '{car}（N20）互動式拆解教學', en: '{car} (N20) Interactive Teardown' },
   disclaimer: { zh: '本工具為教學用途，實際維修請以原廠維修手冊為準。', en: 'For education only. Follow the official BMW repair manual for actual repairs.' },
   search: { zh: '搜尋零件（中文、英文或 id）', en: 'Search parts (zh / en / id)' },
   selectHint: { zh: '點 3D 畫面或下面清單裡的零件，這裡會顯示說明。', en: 'Tap a part in the 3D view or in the list below to see details.' },
@@ -91,7 +91,7 @@ const UI = {
   shapePhoto: { zh: '照實車照片描繪', en: 'Traced from photos of the real car' },
   shapeScan: { zh: '實車掃描', en: 'Scan of the real car' },
   shapeCad: { zh: '官方圖面', en: 'Official drawings' },
-  appTitleShort: { zh: 'F30 320i · N20 拆解', en: 'F30 320i · N20' },
+  appTitleShort: { zh: '{car} · N20 拆解', en: '{car} · N20' },
   disclaimerClose: { zh: '關閉提示（「關於」頁保留全文）', en: 'Dismiss (full text stays in About)' },
   focusPart: { zh: '看這個零件', en: 'Look at this part' },
   startTitle: { zh: '你想做什麼？', en: 'What would you like to do?' },
@@ -131,11 +131,9 @@ const UI = {
   stageWorkshop: { zh: '修車廠', en: 'Workshop' },
   stageStudio: { zh: '簡潔格線', en: 'Plain grid' },
   paint: { zh: '車色', en: 'Paint' },
-  paint_zl_white: { zh: '白（ZL 實車）', en: "White (ZL's car)" },
-  paint_blue: { zh: '藍', en: 'Blue' },
-  paint_black: { zh: '黑', en: 'Black' },
-  paint_silver: { zh: '銀', en: 'Silver' },
-  paint_red: { zh: '紅', en: 'Red' },
+  carPicker: { zh: '選車款與車色', en: 'Choose car and paint' },
+  carModel: { zh: '車款', en: 'Car' },
+  paintNote: { zh: '{name}，色碼 {code}。螢幕上是近似色；實際能選的顏色依年份與市場而定。', en: '{name}, paint code {code}. On-screen colours are approximate; availability varied by year and market.' },
   removeEffect: { zh: '拆下會一起帶走：', en: 'Removing also takes: ' },
   variantManual: { zh: '手排', en: 'Manual' },
   variantAuto: { zh: '自排', en: 'Automatic' },

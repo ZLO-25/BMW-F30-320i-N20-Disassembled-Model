@@ -1,0 +1,221 @@
+[
+ {
+  "id": "f30",
+  "name": {
+   "zh": "F30 320i 四門轎車",
+   "en": "F30 320i Saloon"
+  },
+  "short": "F30 320i",
+  "models": {},
+  "groundShadow": "ground_shadow.webp",
+  "outline": {
+   "length": 4.644,
+   "width": 1.811,
+   "height": 1.429,
+   "front": 2.29,
+   "source": "bmw_press_f30_us_2017"
+  },
+  "parts": {}
+ },
+ {
+  "id": "f32",
+  "name": {
+   "zh": "F32 420i 雙門轎跑",
+   "en": "F32 420i Coupé"
+  },
+  "short": "F32 420i",
+  "models": {
+   "body": "body_f32",
+   "bay": "bay_f32",
+   "wheel": "wheel_f32"
+  },
+  "groundShadow": "ground_shadow_f32.webp",
+  "outline": {
+   "length": 4.638,
+   "width": 1.825,
+   "height": 1.377,
+   "front": 2.27,
+   "source": "bmw_press_420i_2013"
+  },
+  "parts": {
+   "car.root": {
+    "name": {
+     "zh": "BMW F32 420i 整車",
+     "en": "BMW F32 420i Vehicle"
+    },
+    "specific": {
+     "zh": "F32 是 4 系列雙門轎跑，和 F30 3 系列共用底盤架構：前置 N20 引擎、後輪驅動、軸距同樣是 2,810 mm。差在外面：車頂低約 5 公分、車身寬 14 mm、後輪距多約 1 公分、少兩個車門。所以拆引擎、變速箱、底盤時，模擬器用的是同一套零件。",
+     "en": "The F32 is the two-door 4 Series coupé. It shares its platform with the F30 3 Series: N20 in front, rear-wheel drive and the same 2,810 mm wheelbase. The difference is outside: the roof is about 5 cm lower, the body 14 mm wider, the rear track about 1 cm wider, and there are two doors fewer. That is why the simulator uses one set of engine, gearbox and chassis parts for both cars."
+    },
+    "specs": [
+     {
+      "key": "wheelbase",
+      "label": {
+       "zh": "軸距",
+       "en": "Wheelbase"
+      },
+      "value": 2810,
+      "unit": "mm",
+      "source": "bmw_press_420i_2013",
+      "confidence": "verified"
+     },
+     {
+      "key": "track_front",
+      "label": {
+       "zh": "前輪距",
+       "en": "Front track"
+      },
+      "value": 1545,
+      "unit": "mm",
+      "source": "bmw_press_420i_2013",
+      "confidence": "verified"
+     },
+     {
+      "key": "track_rear",
+      "label": {
+       "zh": "後輪距",
+       "en": "Rear track"
+      },
+      "value": 1594,
+      "unit": "mm",
+      "source": "bmw_press_420i_2013",
+      "confidence": "verified"
+     },
+     {
+      "key": "length",
+      "label": {
+       "zh": "車長",
+       "en": "Length"
+      },
+      "value": 4638,
+      "unit": "mm",
+      "source": "bmw_press_420i_2013",
+      "confidence": "verified"
+     },
+     {
+      "key": "width",
+      "label": {
+       "zh": "車寬（不含後視鏡）",
+       "en": "Width (excl. mirrors)"
+      },
+      "value": 1825,
+      "unit": "mm",
+      "source": "bmw_press_420i_2013",
+      "confidence": "verified"
+     },
+     {
+      "key": "height",
+      "label": {
+       "zh": "車高",
+       "en": "Height"
+      },
+      "value": 1377,
+      "unit": "mm",
+      "source": "bmw_press_420i_2013",
+      "confidence": "verified"
+     },
+     {
+      "key": "kerb_weight",
+      "label": {
+       "zh": "空車重（手排，DIN）",
+       "en": "Kerb weight (manual, DIN)"
+      },
+      "value": 1430,
+      "unit": "kg",
+      "source": "bmw_press_420i_2013",
+      "confidence": "verified",
+      "note": {
+       "zh": "BMW 官方：手排 1,430、自排 1,450 kg（DIN，不含駕駛）。",
+       "en": "BMW: 1,430 kg manual, 1,450 kg automatic (DIN, without driver)."
+      }
+     },
+     {
+      "key": "fuel_tank",
+      "label": {
+       "zh": "油箱容量",
+       "en": "Fuel tank"
+      },
+      "value": 60,
+      "unit": "L",
+      "source": "bmw_press_420i_2013",
+      "confidence": "verified"
+     }
+    ]
+   },
+   "body.shell": {
+    "specific": {
+     "zh": "這個車殼是用五張 BMW 官方攝影棚照片（正面、側面、車尾、前後斜角）描線做成的：先算出每張照片的相機位置，再把同一條線在不同照片上的位置對起來，尺寸用官方車長 4,638、寬 1,825、高 1,377 mm 校正。外觀是 Sport Line 樣式（亮黑水箱罩直柵、窗框與導流孔）。車燈內部是近似，車內是示意。車身是結構件，模擬器裡不能拆。",
+     "en": "This shell was traced from five BMW studio photos (front, side, rear and two three-quarter views). The camera position of each photo was solved first, then the same line was matched across photos and scaled to the official 4,638 × 1,825 × 1,377 mm. The look is the Sport Line (gloss-black grille bars, window frame and air breather). Lamp internals are approximate and the cabin is schematic. The body is structural, so it cannot be removed here."
+    },
+    "shape": {
+     "basis": "photo",
+     "source": "bmw_press_f32_photos_2013"
+    }
+   },
+   "body.hood": {
+    "specific": {
+     "zh": "F32 的引擎蓋和 F30 不是同一片：比較低、比較平，前緣停在水箱罩上方，兩側一路切到前輪拱邊。模擬器裡為了看清楚引擎，可以整片拆下。",
+     "en": "The F32 bonnet is not the F30 panel: it is lower and flatter, stops just above the grille and its side seams run down to the front wheel arch. In the simulator you can remove it entirely to see the engine."
+    },
+    "shape": {
+     "basis": "photo",
+     "source": "bmw_press_f32_photos_2013"
+    }
+   },
+   "body.front_bumper": {
+    "specific": {
+     "zh": "F32 Sport Line 的前保桿有亮黑飾框，把中央與兩側進氣口連成一條。固定方式的原則和 F30 一樣（輪拱內襯、底部、上方的螺絲，兩側卡在葉子板導軌上），螺絲數量與位置待查證。",
+     "en": "The F32 Sport Line bumper has a gloss-black frame joining the centre and side intakes. The fixing principle follows the F30 (screws in the arch liners, underneath and on top, with side rails on the wings); the screw count and positions are unverified."
+    },
+    "shape": {
+     "basis": "photo",
+     "source": "bmw_press_f32_photos_2013"
+    }
+   },
+   "body.rear_bumper": {
+    "specific": {
+     "zh": "拆後保桿才看得到後消音器的吊耳與尾管。F32 的牌照在行李廂蓋上，後保桿下段有一條亮黑飾條（Sport Line）。",
+     "en": "Removing it exposes the rear silencer hangers and tailpipes. On the F32 the number plate sits on the boot lid; the lower bumper carries a gloss-black strip (Sport Line)."
+    },
+    "shape": {
+     "basis": "photo",
+     "source": "bmw_press_f32_photos_2013"
+    }
+   },
+   "body.trunk_lid": {
+    "specific": {
+     "zh": "F32 的行李廂蓋後緣自己往上翹，本身就有小尾翼的作用，所以不用另外加裝。電瓶同樣在行李廂（BMW 官方規格表），換電瓶只要打開不用拆蓋。",
+     "en": "The trailing edge of the F32 boot lid kicks up by itself and works as a small spoiler, so nothing is added. The battery is in the luggage compartment here too (BMW specification sheet); you only open the lid to reach it."
+    },
+    "shape": {
+     "basis": "photo",
+     "source": "bmw_press_f32_photos_2013"
+    }
+   },
+   "chs.wheel_fl": {
+    "specific": {
+     "zh": "BMW 用輪圈螺絲（不是螺帽）。扭力 140 Nm（Bimmer Guides，稱引自 BMW 維修手冊，社群可信度，查的是 F30；F32 請用車主手冊確認）。車頂起前先鬆螺絲一圈。台灣 420i Sport Line 的規格表寫雙輻式 397 輪圈 8J×18、輪胎 225/45 R18，四輪同尺寸。中心蓋是素面，不放商標。",
+     "en": "BMW uses wheel bolts, not nuts. Torque 140 Nm (Bimmer Guides, citing the BMW service manual; community confidence and looked up for the F30, so confirm in the F32 owner's manual). Crack the bolts loose before lifting the car. The Taiwan 420i Sport Line sheet lists double-spoke style 397 wheels, 8J×18, with 225/45 R18 tyres on all four corners. The centre cap is left plain, without a logo."
+    }
+   },
+   "chs.wheel_fr": {
+    "specific": {
+     "zh": "BMW 用輪圈螺絲（不是螺帽）。扭力 140 Nm（Bimmer Guides，稱引自 BMW 維修手冊，社群可信度，查的是 F30；F32 請用車主手冊確認）。車頂起前先鬆螺絲一圈。台灣 420i Sport Line 的規格表寫雙輻式 397 輪圈 8J×18、輪胎 225/45 R18，四輪同尺寸。中心蓋是素面，不放商標。",
+     "en": "BMW uses wheel bolts, not nuts. Torque 140 Nm (Bimmer Guides, citing the BMW service manual; community confidence and looked up for the F30, so confirm in the F32 owner's manual). Crack the bolts loose before lifting the car. The Taiwan 420i Sport Line sheet lists double-spoke style 397 wheels, 8J×18, with 225/45 R18 tyres on all four corners. The centre cap is left plain, without a logo."
+    }
+   },
+   "chs.wheel_rl": {
+    "specific": {
+     "zh": "BMW 用輪圈螺絲（不是螺帽）。扭力 140 Nm（Bimmer Guides，稱引自 BMW 維修手冊，社群可信度，查的是 F30；F32 請用車主手冊確認）。車頂起前先鬆螺絲一圈。台灣 420i Sport Line 的規格表寫雙輻式 397 輪圈 8J×18、輪胎 225/45 R18，四輪同尺寸。中心蓋是素面，不放商標。",
+     "en": "BMW uses wheel bolts, not nuts. Torque 140 Nm (Bimmer Guides, citing the BMW service manual; community confidence and looked up for the F30, so confirm in the F32 owner's manual). Crack the bolts loose before lifting the car. The Taiwan 420i Sport Line sheet lists double-spoke style 397 wheels, 8J×18, with 225/45 R18 tyres on all four corners. The centre cap is left plain, without a logo."
+    }
+   },
+   "chs.wheel_rr": {
+    "specific": {
+     "zh": "BMW 用輪圈螺絲（不是螺帽）。扭力 140 Nm（Bimmer Guides，稱引自 BMW 維修手冊，社群可信度，查的是 F30；F32 請用車主手冊確認）。車頂起前先鬆螺絲一圈。台灣 420i Sport Line 的規格表寫雙輻式 397 輪圈 8J×18、輪胎 225/45 R18，四輪同尺寸。中心蓋是素面，不放商標。",
+     "en": "BMW uses wheel bolts, not nuts. Torque 140 Nm (Bimmer Guides, citing the BMW service manual; community confidence and looked up for the F30, so confirm in the F32 owner's manual). Crack the bolts loose before lifting the car. The Taiwan 420i Sport Line sheet lists double-spoke style 397 wheels, 8J×18, with 225/45 R18 tyres on all four corners. The centre cap is left plain, without a logo."
+    }
+   }
+  }
+ }
+]

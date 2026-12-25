@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { fmt, ui, type UiKey } from '../core/i18n'
-import { useAppStore, PAINT_KEYS } from '../store/useAppStore'
+import { fmt, ui } from '../core/i18n'
+import { useAppStore } from '../store/useAppStore'
 import { useOverlayStore } from '../store/useOverlayStore'
 
-/** 頂列的「設定」：設一次就好、不是每次都要用的選項全部在這裡（UX2）。開著時看得到 3D 畫面，換車色馬上看到結果 */
+/** 頂列的「設定」：設一次就好、不是每次都要用的選項全部在這裡（UX2）。開著時看得到 3D 畫面 */
 export function SettingsMenu() {
   const lang = useAppStore(s => s.lang)
   const setLang = useAppStore(s => s.setLang)
@@ -13,8 +13,6 @@ export function SettingsMenu() {
   const setStage = useAppStore(s => s.setStage)
   const boltMode = useAppStore(s => s.boltMode)
   const setBoltMode = useAppStore(s => s.setBoltMode)
-  const paint = useAppStore(s => s.paint)
-  const setPaint = useAppStore(s => s.setPaint)
   const qMode = useAppStore(s => s.qualityMode)
   const qLevel = useAppStore(s => s.qualityLevel)
   const qLocked = useAppStore(s => s.qualityLocked)
@@ -41,12 +39,6 @@ export function SettingsMenu() {
       <button ref={btn} className="settings-btn" aria-expanded={open} aria-label={ui('settings', lang)} onClick={() => setOpen(o => !o)}>⚙<span className="hide-sm"> {ui('settings', lang)}</span></button>
       {open && (
         <div className="settings-panel" role="dialog" aria-label={ui('settings', lang)}>
-          <div className="row">
-            <span>{ui('paint', lang)}</span>
-            <select value={paint} aria-label={ui('paint', lang)} onChange={e => setPaint(e.target.value as typeof paint)}>
-              {PAINT_KEYS.map(k => <option key={k} value={k}>{ui(`paint_${k}` as UiKey, lang)}</option>)}
-            </select>
-          </div>
           <div className="row">
             <span>{ui('stage', lang)}</span>
             <div className="seg" role="group" aria-label={ui('stage', lang)}>

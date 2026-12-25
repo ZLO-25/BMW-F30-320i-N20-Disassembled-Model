@@ -4,6 +4,7 @@
  */
 import { PartFile, ToolFile, SourceFile, type Part, type Tool, type Source } from './schema'
 import type { LearnData } from './learnData'
+import { applyCar, carById, CARS } from './cars'
 import { buildGraph, validateGraph, type PartGraph, type GraphIssue, type Variant } from './partGraph'
 
 const partModules = import.meta.glob('../../data/parts/*.json', { eager: true, import: 'default' }) as Record<string, unknown>
@@ -28,16 +29,18 @@ export function loadLearnData(): Promise<LearnData> {
   return (learnPromise ??= import('./learnData').then(m => m.learnData))
 }
 
-const cached = new Map<Variant, DataBundle>()
+const cached = new Map<string, DataBundle>()
 let base: Omit<DataBundle, 'graph' | 'variant'> | null = null
 
-/** 載入資料（只做一次），並依變速箱變體建圖（每個變體各快取一份） */
-export function loadData(variant: Variant = 'auto'): DataBundle {
-  const hit = cached.get(variant)
+/** 載入資料（只做一次），並依車款與變速箱變體建圖（每種組合各快取一份） */
+export function loadData(variant: Variant = 'auto', car: string = CARS[0].id): DataBundle {
+  const key = `${car}/${variant}`
+  const hit = cached.get(key)
   if (hit) return hit
   if (base) {
-    const b: DataBundle = { ...base, graph: buildGraph(base.parts, variant), variant }
-    cached.set(variant, b)
+    const parts = applyCar(base.parts, carById(car))
+    const b: DataBundle = { ...base, parts, graph: buildGraph(parts, variant), variant }
+    cached.set(key, b)
     return b
   }
   const parts: Part[] = []
@@ -66,5 +69,5 @@ export function loadData(variant: Variant = 'auto'): DataBundle {
     sources: new Map(sources.map(s => [s.id, s])),
     issues,
   }
-  return loadData(variant)
+  return loadData(variant, car)
 }

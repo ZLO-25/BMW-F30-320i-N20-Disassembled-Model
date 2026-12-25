@@ -284,6 +284,33 @@ data/parts/
 
 檔案只是方便維護；載入時全部合併，零件樹順序由 `system` 決定。左右對稱零件 id 以 `_l` / `_r` 結尾，左側 `rotation.y = 180`。
 
+## 車款與車色（B4，`src/core/cars.ts`）
+
+兩台車共用同一份 `data/parts`（引擎、變速箱、底盤都是同一套），車款只換「外觀模型檔」和少數文字。
+
+```
+data/parts/*.json（F30 為底）
+        │   applyCar(parts, car)
+        ├─► models：{ "body": "body_f32" } → glb:/models/body.lod.glb#x 改讀 body_f32.lod.glb#x
+        ├─► parts：{ "<零件 id>": { name?, specific?, specs?, shape? } } 蓋掉同名欄位
+        ▼
+buildGraph(parts, 變速箱)      拆裝順序兩台車完全一樣（cars.test.ts 會檢查）
+```
+
+`data/cars.json`（一台車一筆，第一筆是預設）
+
+| 欄位 | 說明 |
+|---|---|
+| `id` / `name` / `short` | 網址 `?car=<id>` 用 id；按鈕用 short |
+| `models` | 要換掉的模型檔名（不含畫質與副檔名）；沒列的照零件資料 |
+| `groundShadow` | 整車時的地面陰影圖（`public/env/`） |
+| `outline` | 車長、寬、高、前保桿到兩軸中點的距離（`front`），公尺；一定要有 `source` |
+| `parts` | 只有這台車不一樣的名稱、說明、規格、外形依據 |
+
+`data/paints.json`（車色，第一筆是預設）：`id`、`name`、`code`（原廠色碼）、`color`（**螢幕近似色**，不是原廠數值）、`metalness`（0 = 素色漆）、`roughness`、`sources`（色名與色碼的來源，至少一個）。
+
+`npm run validate` 會檢查引用的零件、模型檔、陰影圖與來源都存在。
+
 ## 動畫怎麼接到模型（P3，程式在 `src/scene/animations.ts`）
 
 動畫不寫在 JSON，而是用「零件 id + 模型裡的子物件名稱」去找要動的東西：

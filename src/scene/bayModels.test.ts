@@ -16,7 +16,7 @@ function readGlb(path: string): { json: Gltf; bytes: number } {
 const refs = readdirSync('data/parts').flatMap((f) => JSON.parse(readFileSync(join('data/parts', f), 'utf8')) as { id: string; modelRef: string }[])
   .filter((p) => p.modelRef.startsWith('glb:/models/bay.'))
 
-describe('引擎室 GLB', () => {
+describe.each(['bay', 'bay_f32'])('引擎室 GLB %s', (file) => {
   it('.lod.glb 依畫質換檔名；一般 glb 不變', () => {
     expect(parseModelRef('glb:/models/bay.lod.glb#eng.intake.airbox', 'low')).toMatchObject({ kind: 'glb', node: 'eng.intake.airbox' })
     expect((parseModelRef('glb:/models/bay.lod.glb#x', 'mid') as { url: string }).url).toMatch(/models\/bay\.mid\.glb$/)
@@ -24,7 +24,7 @@ describe('引擎室 GLB', () => {
   })
 
   it.each([['high', 180_000, 900], ['mid', 60_000, 400], ['low', 16_000, 160]] as const)('%s：節點齊全、面數與大小在預算內', (d, maxTris, maxKB) => {
-    const { json, bytes } = readGlb(`public/models/bay.${d}.glb`)
+    const { json, bytes } = readGlb(`public/models/${file}.${d}.glb`)
     const names = new Set(json.nodes.map((n) => n.name))
     expect(refs.length).toBeGreaterThanOrEqual(12)
     expect(refs.map((p) => p.modelRef.split('#')[1]).filter((n) => !names.has(n))).toEqual([])
