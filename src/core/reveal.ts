@@ -22,3 +22,26 @@ export function bodyModeToSee(p: RevealPart, current: BodyMode): BodyMode {
   if (current === 'hidden' && p.system === 'body') return 'xray'
   return current
 }
+
+/**
+ * 播動畫時車殼怎麼辦（純邏輯，有測試）。
+ *
+ * 以前：播任何動畫，車皮就「偷偷」變半透明，按鈕卻還亮著「實體」，按了也沒用（車皮跟著動畫走，不跟按鈕走）；
+ * 動畫在別的分頁也還在播，所以使用者看起來就是「選回實體，車殼還是透明」。
+ * 現在：車皮只聽按鈕。開始播動畫時如果是實體，就把按鈕切到透視（`auto` 記住是動畫切的）；
+ * 使用者自己按了按鈕就不再管（auto = false）；動畫停掉時，如果還是動畫切的那個透視，就切回實體。
+ *
+ *   實體 ──開始播動畫──► 透視（auto）──停掉動畫──► 實體
+ *                          │
+ *                          └─使用者按「實體」──► 實體（auto 取消，動畫照播，車殼不再透明）
+ */
+export interface AnimBody { bodyMode: BodyMode; auto: boolean }
+
+export function bodyForAnim(prev: { anim: string | null } & AnimBody, nextAnim: string | null): AnimBody {
+  if (nextAnim !== null) {
+    if (prev.bodyMode === 'solid') return { bodyMode: 'xray', auto: true }
+    return { bodyMode: prev.bodyMode, auto: prev.anim !== null && prev.auto }
+  }
+  if (prev.auto && prev.bodyMode === 'xray') return { bodyMode: 'solid', auto: false }
+  return { bodyMode: prev.bodyMode, auto: false }
+}

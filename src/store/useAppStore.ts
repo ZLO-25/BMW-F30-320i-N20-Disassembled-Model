@@ -10,7 +10,7 @@ import {
 } from '../core/disassembly'
 import { needsBoltSteps } from '../core/boltSteps'
 import { DEFAULT_PAINT, parsePaints, pickCar } from '../core/cars'
-import { bodyModeToSee, type BodyMode, type RevealPart } from '../core/reveal'
+import { bodyForAnim, bodyModeToSee, type BodyMode, type RevealPart } from '../core/reveal'
 
 export type { BodyMode } from '../core/reveal'
 export type DrawerTab = 'parts' | 'anim' | 'learn' | 'maint'
@@ -89,6 +89,8 @@ interface AppState {
   expanded: Set<string>
   search: string
   bodyMode: BodyMode
+  /** 現在的透視是不是動畫開始時自動切的（動畫停掉要切回實體）；使用者自己按車殼按鈕就變 false */
+  animBodyAuto: boolean
   drawerOpen: boolean
   drawerTab: DrawerTab
   /** 「零件」分頁：選到零件後仍要看清單（搜尋中、按了「全部零件」） */
@@ -265,6 +267,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   expanded: new Set<string>(['car.root', 'eng.assembly', 'eng.head.cylinder_head']),
   search: '',
   bodyMode: 'solid',
+  animBodyAuto: false,
   drawerOpen: true,
   drawerTab: 'parts',
   partsList: false,
@@ -323,11 +326,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   /** 換變速箱 = 換一個世界：托盤、歷史、選取全部歸零 */
   setVariant: (variant) => {
     safeSet('n20.variant', variant)
-    set({ variant, trayOpen: false, variantModalOpen: false, teardown: emptyTeardown(), removedIds: new Set(), history: [], future: [], hint: null, selectedId: null, anim: null, animT: 0, gear: '1', clutchHeld: false, brakeHeld: false, guide: null, scenario: null })
+    const s0 = get()
+    const body = bodyForAnim({ anim: s0.anim, bodyMode: s0.bodyMode, auto: s0.animBodyAuto }, null)
+    set({ variant, bodyMode: body.bodyMode, animBodyAuto: body.auto, trayOpen: false, variantModalOpen: false, teardown: emptyTeardown(), removedIds: new Set(), history: [], future: [], hint: null, selectedId: null, anim: null, animT: 0, gear: '1', clutchHeld: false, brakeHeld: false, guide: null, scenario: null })
   },
   setVariantModalOpen: (variantModalOpen) => set({ variantModalOpen }),
   setCompareOpen: (compareOpen) => set({ compareOpen }),
-  setAnim: (anim) => set({ anim, animT: 0, animPlaying: false, clutchHeld: false, brakeHeld: false }),
+  setAnim: (anim) => set((s) => {
+    const body = bodyForAnim({ anim: s.anim, bodyMode: s.bodyMode, auto: s.animBodyAuto }, anim)
+    return { anim, animT: 0, animPlaying: false, clutchHeld: false, brakeHeld: false, bodyMode: body.bodyMode, animBodyAuto: body.auto }
+  }),
   setAnimT: (animT) => set({ animT }),
   setGear: (gear) => set({ gear }),
   setAnimPlaying: (animPlaying) => set({ animPlaying }),
@@ -356,12 +364,14 @@ export const useAppStore = create<AppState>((set, get) => ({
     return changed ? { expanded: e } : {}
   }),
   setSearch: (search) => set({ search }),
-  setBodyMode: (bodyMode) => set({ bodyMode }),
+  setBodyMode: (bodyMode) => set({ bodyMode, animBodyAuto: false }),
   setDrawer: (open, tab) => set((s) => ({ drawerOpen: open, drawerTab: tab ?? s.drawerTab })),
   setDrawerHeight: (px) => { safeSet('n20.drawerH', String(Math.round(px))); set({ drawerHeight: px }) },
   resetCamera: () => set((s) => ({ cameraResetToken: s.cameraResetToken + 1 })),
+  // 「還原」= 全部回預設，播到一半的動畫也停掉（不然引擎外殼一直是半透明的）
   resetView: () => set((s) => ({
-    cameraResetToken: s.cameraResetToken + 1, bodyMode: 'solid', explode: 0, sectionAxis: 'off', sysVis: {},
+    cameraResetToken: s.cameraResetToken + 1, bodyMode: 'solid', animBodyAuto: false, explode: 0, sectionAxis: 'off', sysVis: {},
+    anim: null, animT: 0, animPlaying: false, clutchHeld: false, brakeHeld: false,
   })),
   revealPart: (p) => { const bodyMode = bodyModeToSee(p, get().bodyMode); if (bodyMode !== get().bodyMode) set({ bodyMode }) },
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),
@@ -502,7 +512,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   // ── P6 ──
   startScenario: (id) => set((s) => ({
     scenario: { id, phase: 'ask', step: 0, firstTry: [], wrong: [], solved: false, mistakes0: s.progress.mistakes.length, pct: null },
-    guide: null, quiz: null, drawerOpen: true, drawerTab: 'learn', bodyMode: 'xray',
+    guide: null, quiz: null, drawerOpen: true, drawerTab: 'learn', bodyMode: 'xray', animBodyAuto: false,
   })),
   patchScenario: (patch) => set((s) => (s.scenario ? { scenario: { ...s.scenario, ...patch } } : {})),
   finishScenario: (pct) => {
