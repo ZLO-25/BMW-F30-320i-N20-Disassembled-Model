@@ -319,3 +319,10 @@ CAR=f32 build_bay.py┘
 - **學習等級不上鎖**，只有建議順序；不要再加「考過才能做」的條件。
 - 選動畫一律走 `startAnim(data, id)`（`src/ui/startAnim.ts`，含鏡頭與標示零件）。動畫面板的順序：控制項 → 狀態 → 說明；長說明放 `<details className="fold">`。
 - 資訊卡順序：它在做什麼 → 拆下 → 規格與拆裝 → 這張卡的依據（外形、位置示意、id）。「待查證」標示不能收進摺疊區。
+
+## T1 之後（烘焙貼圖試做，2026-12-25，見 docs/T1_TEXTURE_REPORT.md）
+- 只有引擎飾蓋、氣門室蓋、前後煞車碟有 UV 和貼圖。貼圖由 `scripts/blender/wear_kit.py` 烘（`build_bay / build_engine / build_chassis` 的 `export()` 會自動呼叫），輸出 `public/textures/wear/<零件 id>.<high|mid>.webp`；R = 自己的 AO、G = 磨邊、B = 灰塵或磨痕。要加零件：在 `wear_kit.PARTS` 加一行，重跑那支腳本與 `npm run models:pack`。
+- **只能烘零件自己擋自己的影子**，不能把鄰居一起烘進去（鄰居拆掉後影子還在，會像髒污）。零件之間交給 N8AO。
+- 網頁端在 `src/scene/procedural/wear.ts`：GLB 有 UV 就貼，沒有就照舊；`?wear=0` 關掉。強度改那裡的著色器常數，不用重烘。
+- GLB 和貼圖要同一次輸出：只換其中一個，UV 會對不上。
+- 目前用 WebP；貼圖超過約十張時改 KTX2（省顯示卡記憶體，但要多下載約 254 KB 解碼器）。

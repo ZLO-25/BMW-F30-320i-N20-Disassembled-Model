@@ -1,6 +1,6 @@
 """機械零件共用：在 build_bay 的 Build 上加「距離場鑄件」「旋轉體」「薄板」「左右共用網格」與匯出"""
 import bpy, math, os, json, numpy as np
-from build_bay import Build as Bay, MATS, PARTS, OUT, origin
+from build_bay import wear, Build as Bay, MATS, PARTS, OUT, origin
 from sdf_kit import *
 
 MATS.update({
@@ -82,6 +82,7 @@ class Mech(Bay):
                 if pid in s.shells: o['shell'] = True
                 if left: l = bpy.data.objects.new(f'{left}-{mn}', o.data); s.sc.collection.objects.link(l); l.parent = el; l.scale = (1, -1, 1)
                 stat[pid] = stat.get(pid, 0) + sum(len(p.vertices) - 2 for p in o.data.polygons)
+        wear(s)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        bpy.ops.export_scene.gltf(filepath=path, export_yup=True, export_extras=True, export_texcoords=False, export_vertex_color='NONE', export_apply=False, export_animations=False)
+        bpy.ops.export_scene.gltf(filepath=path, export_yup=True, export_extras=True, export_texcoords=True, export_vertex_color='NONE', export_apply=False, export_animations=False)
         print(f'{tag} {s.d}: {sum(stat.values())} tris, {os.path.getsize(path) // 1024} KB', json.dumps(stat), flush=True)
