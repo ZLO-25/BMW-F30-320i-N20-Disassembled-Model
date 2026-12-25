@@ -33,7 +33,17 @@ BMW 新聞中心照片（5 個角度）─► 反推每張照片的相機位置 
 | `CAR=f32 build_bay.py`、`CAR=f32 bake_ground_shadow.py` | 共用腳本，換參數 |
 | `data/cars.json`、`data/paints.json`、`src/core/cars.ts`、`src/ui/CarPicker.tsx` | 車款、車色 |
 
-@@NUM@@
+## 測試與數字
+
+- 單元測試 221 項、`npm run validate`、`npm run e2e`（新增：選色、切到 F32、切回 F30 還記得顏色）全部通過。
+- `npm run perf`（雲端軟體繪圖，只能比相對值）：靜止 0 格；切換六次貼圖與幾何數量不變（沒有漏記憶體）；拖曳時每格中位數 高 733 / 中 200 / 低 133 ms。`npm run ui` 這次沒跑。
+- 換車只多下載外觀這三包（車身＋引擎室＋輪圈）：
+
+| 畫質 | F30 | F32 |
+|---|---|---|
+| 高 | 6,153 KB | 6,070 KB |
+| 中 | 2,587 KB | 2,391 KB |
+| 低（手機） | 763 KB | 820 KB |
 
 ## 已知限制
 
