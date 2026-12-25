@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { LevelFile, QuizFile, PartFile, type Part } from './schema'
-import { emptyProgress, isLevelUnlocked, recordScore, scorePct, isCorrect, mistakesFor, recordMistake } from './progress'
+import { emptyProgress, suggestedLevel, recordScore, scorePct, isCorrect, mistakesFor, recordMistake } from './progress'
 import levelsJson from '../../data/levels.json'
 import quizJson from '../../data/quizzes/samples.json'
 import engineJson from '../../data/parts/engine.json'
@@ -8,24 +8,23 @@ import engineJson from '../../data/parts/engine.json'
 const levels = LevelFile.parse(levelsJson)
 const quizzes = QuizFile.parse(quizJson)
 
-describe('學習路徑解鎖', () => {
-  it('一開始只有 Lv1 開著', () => {
-    const p = emptyProgress()
-    expect([1, 2, 3, 4, 5].map(l => isLevelUnlocked(l, levels, p))).toEqual([true, false, false, false, false])
+describe('學習路徑的建議順序', () => {
+  it('一開始建議 Lv1', () => {
+    expect(suggestedLevel(levels, emptyProgress())).toBe(1)
   })
-  it('Lv1 考 80% 解鎖 Lv2，79% 不行；Lv3 還是鎖著', () => {
-    let p = recordScore(emptyProgress(), 1, 79)
-    expect(isLevelUnlocked(2, levels, p)).toBe(false)
-    p = recordScore(p, 1, 80)
-    expect(isLevelUnlocked(2, levels, p)).toBe(true)
-    expect(isLevelUnlocked(3, levels, p)).toBe(false)
+  it('Lv1 考 80% 之後建議 Lv2，79% 還是建議 Lv1', () => {
+    expect(suggestedLevel(levels, recordScore(emptyProgress(), 1, 79))).toBe(1)
+    expect(suggestedLevel(levels, recordScore(emptyProgress(), 1, 80))).toBe(2)
+  })
+  it('跳著做也可以：先通過 Lv3，建議仍是最前面還沒通過的那一級', () => {
+    expect(suggestedLevel(levels, recordScore(emptyProgress(), 3, 100))).toBe(1)
+  })
+  it('全部通過就沒有建議', () => {
+    expect(suggestedLevel(levels, levels.reduce((p, l) => recordScore(p, l.id, 100), emptyProgress()))).toBe(null)
   })
   it('成績只往上記', () => {
     const p = recordScore(recordScore(emptyProgress(), 1, 100), 1, 50)
     expect(p.levelBest[1]).toBe(100)
-  })
-  it('設定關掉解鎖條件後全開', () => {
-    expect(isLevelUnlocked(5, levels, { ...emptyProgress(), unlockAll: true })).toBe(true)
   })
 })
 

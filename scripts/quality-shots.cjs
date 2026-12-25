@@ -21,7 +21,7 @@ async function main() {
       page.setDefaultTimeout(240000)
       await page.goto(`http://localhost:${PORT}/?stats=1&level=${level}`)
       await page.waitForFunction(() => window.__n20perf, null, { timeout: 240000 })
-      await page.evaluate(() => { document.querySelector('.onboard button')?.click() })
+      await page.evaluate(() => { document.querySelector('.start-menu .bar-x')?.click() })
       // 固定鏡頭：看引擎室，近一點
       await page.evaluate(() => window.__n20cam(2.9, 1.25, 1.5, 1.75, 0.6, 0))
       await sleep(4000)
