@@ -116,7 +116,7 @@ export function PartNode({ part, graph, detail, shadows }: Props) {
   const enclosed = isEnclosed(part)
   // 審查 S5：一個節點只訂閱一次（useShallow），不要 11 個 selector；163 個零件 × 11 = 1,800 個 listener，
   // 滑鼠掃過零件時每次 hover() 都要跑完它們。hint 只取「有沒有擋到我」的 token，不訂閱整個物件。
-  const { selected, hovered, removed, parentRemoved, blockedToken, bodyMode, sysVis, mode, shellGhost, stage, postfx, sealed } = useAppStore(useShallow(s => ({
+  const { selected, hovered, removed, parentRemoved, blockedToken, bodyMode, sysVis, shellGhost, stage, postfx, sealed } = useAppStore(useShallow(s => ({
     selected: s.selectedId === part.id,
     hovered: s.hoveredId === part.id,
     removed: s.removedIds.has(part.id),
@@ -124,7 +124,6 @@ export function PartNode({ part, graph, detail, shadows }: Props) {
     blockedToken: s.hint && s.hint.kind === 'blocked_remove' && s.hint.ids.includes(part.id) ? s.hint.token : 0,
     bodyMode: s.bodyMode,
     sysVis: s.sysVis[part.subsystem] ?? 'show',
-    mode: s.mode,
     shellGhost: s.anim !== null,
     stage: s.stage,
     postfx: s.postfx,   // E2：AO 開關改變時，透視的透明度倍率（ghostTuning）要重套
@@ -201,12 +200,10 @@ export function PartNode({ part, graph, detail, shadows }: Props) {
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     if (ignoreClicks || removed) return
     e.stopPropagation()
-    const s = useAppStore.getState()
-    s.select(part.id)
-    if (mode === 'teardown') s.tryRemove(graph, part.id)
+    useAppStore.getState().select(part.id)   // 點零件只選取；拆下一律按「拆下」（UX2）
   }
   const onOver = (e: ThreeEvent<PointerEvent>) => { if (ignoreClicks || removed || e.pointerType === 'touch') return;   // E4：觸控沒有「滑鼠掃過」
-     e.stopPropagation(); useAppStore.getState().hover(part.id); document.body.style.cursor = mode === 'teardown' ? 'grab' : 'pointer' }
+     e.stopPropagation(); useAppStore.getState().hover(part.id); document.body.style.cursor = 'pointer' }
   const onOut = () => { if (ignoreClicks) return; useAppStore.getState().hover(null); document.body.style.cursor = 'auto' }
 
   return (

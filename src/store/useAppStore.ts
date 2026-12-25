@@ -13,8 +13,7 @@ import { DEFAULT_PAINT, parsePaints, pickCar } from '../core/cars'
 import { bodyModeToSee, type BodyMode, type RevealPart } from '../core/reveal'
 
 export type { BodyMode } from '../core/reveal'
-export type DrawerTab = 'tree' | 'info' | 'tray' | 'anim' | 'learn' | 'maint'
-export type Mode = 'inspect' | 'teardown'
+export type DrawerTab = 'parts' | 'anim' | 'learn' | 'maint'
 export type SysVis = 'show' | 'ghost' | 'hide'
 /** R1：場景背景。workshop = 修車廠（水泥地、日光燈反射）；studio = 原本的深色格線 */
 export type Stage = 'workshop' | 'studio'
@@ -90,11 +89,16 @@ interface AppState {
   bodyMode: BodyMode
   drawerOpen: boolean
   drawerTab: DrawerTab
+  /** 「零件」分頁：選到零件後仍要看清單（搜尋中、按了「全部零件」） */
+  partsList: boolean
+  setPartsList: (open: boolean) => void
+  /** 3D 畫面右上角「已拆 n 件」清單是否展開 */
+  trayOpen: boolean
+  setTrayOpen: (open: boolean) => void
   drawerHeight: number
   cameraResetToken: number
   aboutOpen: boolean
 
-  mode: Mode
   teardown: TeardownState
   removedIds: Set<string>
   history: HistoryEntry[]
@@ -168,7 +172,6 @@ interface AppState {
   revealPart: (p: RevealPart) => void
   setAboutOpen: (o: boolean) => void
 
-  setMode: (m: Mode) => void
   /** 試著拆下；被擋住時設定 hint 並回傳 false */
   tryRemove: (g: PartGraph, id: string, opts?: { skipMistakes?: boolean; skipBolts?: boolean; lang?: Lang }) => boolean
   tryInstall: (g: PartGraph, root: string, opts?: { skipBolts?: boolean }) => boolean
@@ -261,13 +264,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   search: '',
   bodyMode: 'solid',
   drawerOpen: true,
-  drawerTab: 'tree',
+  drawerTab: 'parts',
+  partsList: false,
+  trayOpen: false,
   drawerHeight: Number(safeGet('n20.drawerH')) || 0,
   cameraResetToken: 0,
   aboutOpen: false,
 
-  // E5：預設「檢視」。新手第一下點擊應該是「看資訊」，不是把零件拆掉
-  mode: 'inspect',
   teardown: emptyTeardown(),
   removedIds: new Set(),
   history: [],
@@ -318,8 +321,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   /** 換變速箱 = 換一個世界：托盤、歷史、選取全部歸零 */
   setVariant: (variant) => {
     safeSet('n20.variant', variant)
-    const { guide, scenario, mode } = get()
-    set({ mode: guide || scenario ? 'inspect' : mode, variant, variantModalOpen: false, teardown: emptyTeardown(), removedIds: new Set(), history: [], future: [], hint: null, selectedId: null, anim: null, animT: 0, gear: '1', clutchHeld: false, brakeHeld: false, guide: null, scenario: null })
+    set({ variant, trayOpen: false, variantModalOpen: false, teardown: emptyTeardown(), removedIds: new Set(), history: [], future: [], hint: null, selectedId: null, anim: null, animT: 0, gear: '1', clutchHeld: false, brakeHeld: false, guide: null, scenario: null })
   },
   setVariantModalOpen: (variantModalOpen) => set({ variantModalOpen }),
   setCompareOpen: (compareOpen) => set({ compareOpen }),
@@ -331,10 +333,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   setOnboarded: () => { safeSet('n20.onboard.v1', '1'); set({ onboarded: true }) },
   focusOn: (target, dist = 1.2) => set((s) => ({ focus: { target, dist, token: (s.focus?.token ?? 0) + 1 } })),
   select: (id) => set((s) => {
-    // 選到零件時，手機抽屜切到資訊頁。導覽 / 小考 / 情境正開著時不換頁，不然做到一半的內容會不見
+    // 選到零件時，手機抽屜切到「零件」頁。導覽 / 小考 / 情境正開著時不換頁，不然做到一半的內容會不見
     const next: Partial<AppState> = { selectedId: id }
     const busy = s.drawerTab === 'learn' && (s.guide || s.quiz || s.scenario)
-    if (id && !busy) { next.drawerTab = 'info'; next.drawerOpen = true }
+    if (id) next.partsList = false
+    if (id && !busy) { next.drawerTab = 'parts'; next.drawerOpen = true }
     return next
   }),
   hover: (id) => set({ hoveredId: id }),
@@ -359,8 +362,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   })),
   revealPart: (p) => { const bodyMode = bodyModeToSee(p, get().bodyMode); if (bodyMode !== get().bodyMode) set({ bodyMode }) },
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),
-
-  setMode: (mode) => set({ mode }),
 
   tryRemove: (g, id, opts) => {
     const s = get()
@@ -445,6 +446,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     return { sysVis }
   }),
   setToolsOpen: (toolsOpen) => set({ toolsOpen }),
+  setPartsList: (partsList) => set({ partsList }),
+  setTrayOpen: (trayOpen) => set({ trayOpen }),
   setStage: (stage) => { safeSet('n20.stage.v1', stage); set({ stage }) },
   setCar: (car) => { safeSet('n20.car.v1', car); set(s => ({ car, paint: s.paints[car] ?? DEFAULT_PAINT })) },
   setPaint: (paint) => set(s => {
@@ -482,12 +485,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (pb.action === 'remove') get().tryRemove(g, pb.id, { skipMistakes: true, skipBolts: true })
     else get().tryInstall(g, pb.id, { skipBolts: true })
   },
-  // 導覽用面板的「做這一步」拆裝，所以留在「檢視」：在「拆裝」模式點 3D 會拆掉導覽以外的零件
-  startGuide: (procId) => set({ guide: { procId, step: 0 }, quiz: null, scenario: null, drawerOpen: true, drawerTab: 'learn', mode: 'inspect' }),
+  startGuide: (procId) => set({ guide: { procId, step: 0 }, quiz: null, scenario: null, drawerOpen: true, drawerTab: 'learn' }),
   setGuideStep: (step) => set((s) => (s.guide ? { guide: { ...s.guide, step } } : {})),
-  finishGuide: (procId) => { const p = recordProcedure(get().progress, procId); saveProgress(p); set({ progress: p, guide: null, mode: 'inspect' }) },
-  exitGuide: () => set({ guide: null, mode: 'inspect' }),
-  startQuiz: (level, n) => set({ mode: 'inspect', quiz: { level, index: 0, answers: Array(n).fill(null), done: false }, guide: null, scenario: null, drawerOpen: true, drawerTab: 'learn' }),
+  finishGuide: (procId) => { const p = recordProcedure(get().progress, procId); saveProgress(p); set({ progress: p, guide: null }) },
+  exitGuide: () => set({ guide: null }),
+  startQuiz: (level, n) => set({ quiz: { level, index: 0, answers: Array(n).fill(null), done: false }, guide: null, scenario: null, drawerOpen: true, drawerTab: 'learn' }),
   answerQuiz: (answer) => set((s) => { if (!s.quiz) return {}; const answers = [...s.quiz.answers]; answers[s.quiz.index] = answer; return { quiz: { ...s.quiz, answers } } }),
   nextQuiz: (total) => set((s) => (s.quiz ? { quiz: { ...s.quiz, index: Math.min(total, s.quiz.index + 1) } } : {})),
   finishQuiz: (pct) => { const s = get(); if (!s.quiz) return; const p = recordScore(s.progress, s.quiz.level, pct); saveProgress(p); set({ progress: p, quiz: { ...s.quiz, done: true } }) },
@@ -498,7 +500,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   // ── P6 ──
   startScenario: (id) => set((s) => ({
     scenario: { id, phase: 'ask', step: 0, firstTry: [], wrong: [], solved: false, mistakes0: s.progress.mistakes.length, pct: null },
-    guide: null, quiz: null, drawerOpen: true, drawerTab: 'learn', mode: 'teardown', bodyMode: 'xray',
+    guide: null, quiz: null, drawerOpen: true, drawerTab: 'learn', bodyMode: 'xray',
   })),
   patchScenario: (patch) => set((s) => (s.scenario ? { scenario: { ...s.scenario, ...patch } } : {})),
   finishScenario: (pct) => {
@@ -508,8 +510,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     saveProgress(p)
     set({ progress: p, scenario: { ...s.scenario, phase: 'done', pct } })
   },
-  // 情境進行中是「拆裝」模式；離開要切回「檢視」，不然下一次點擊會直接把零件拆掉
-  exitScenario: () => set({ scenario: null, mode: 'inspect' }),
+  exitScenario: () => set({ scenario: null }),
 }))
 
 const rank = (sv: 'info' | 'warning' | 'critical') => (sv === 'critical' ? 2 : sv === 'warning' ? 1 : 0)
