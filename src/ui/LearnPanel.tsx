@@ -138,7 +138,7 @@ export function beginScenario(data: DataBundle, id: string, lang: 'zh' | 'en') {
 }
 
 
-/** 清單上每件事的「去做」：看車殼 → 透視；只看某系統 → 檢視工具 isolate；動畫 → 動畫分頁；看零件 → 選取並對準鏡頭 */
+/** 清單上每件事的「去做」：看車殼 → 透視；只看某系統 → 更多檢視 isolate；動畫 → 動畫分頁；看零件 → 選取並對準鏡頭 */
 function GoalButton({ data, goal }: { data: DataBundle; goal: Level['goals'][number] }) {
   const lang = useAppStore(s => s.lang)
   const subs = useMemo(() => {

@@ -102,7 +102,7 @@ docs/            PLAN、DATA_SCHEMA、MODEL_SOURCES
 - 每一種變速箱都要看得到 14 項保養、至少 5 個情境，題目至少 50 題：validate 與 `src/core/p6.test.ts` 都會擋。
 - 加新情境時，`p6.test.ts` 會自動驗證它在對應變體裡拆得到、裝得回；`replace` 只能放兩種變體都有的零件，除非情境本身限定變體。
 - 拆解提示用 `nextRemovalStep` / `removalPlan`（`src/core/disassembly.ts`），不要在 UI 自己寫找路邏輯。
-- 側欄分頁：零件樹 / 資訊 / 托盤 / 動畫 / 學習（等級、導覽、小考、情境）/ 保養。
+- 側欄分頁：見「UX2 之後」。
 
 ## P7 之後
 - 程式化零件載入時會「合併同材質的 mesh」（`src/scene/procedural/optimize.ts`）。**動畫要單獨動的子物件一定要取名字**（`obj.name = '...'`），有名字的節點會保留下來；沒名字的會被合併掉。`optimize.test.ts` 會檢查名字與外形不變。
@@ -142,7 +142,7 @@ docs/            PLAN、DATA_SCHEMA、MODEL_SOURCES
 
 ## R1 之後（光與環境，2026-11-12）
 - 場景舞台在 `src/scene/Stage.tsx`：`WorkshopEnvironment`（反射 + 背景）、`StageFloor`（水泥地 / 格線）、`SoftContactShadows`、`WorkLight`。修車廠房間與水泥地貼圖在 `workshop.ts`（純 three，有測試）。
-- 背景模式 `stage`：`workshop`（預設）/ `studio`（原本的深色格線），檢視工具裡切換，存在 localStorage `n20.stage.v1`。簡潔模式的顏色補償在 `STUDIO_COLORS`。
+- 背景模式 `stage`：`workshop`（預設）/ `studio`（原本的深色格線），設定裡切換，存在 localStorage `n20.stage.v1`。簡潔模式的顏色補償在 `STUDIO_COLORS`。
 - 接觸陰影不是每格更新：store 的拆裝、爆炸、顯示、車殼模式、變體改變後停 0.65 秒再重畫 2 格。新增會改變外形的 store 欄位時，加進 `SoftContactShadows` 的相依清單。
 - 工作燈跟著鏡頭，距離 target < 2.4 m 才亮（E1 起一直在場景裡、遠處強度 0，不要改回切 visible）；Bloom 只在 L5。
 - `cylX/cylY/cylZ` 在 high 會產生有倒角的圓柱（`cylinderY`，半徑 ≥ 8 mm）；外形範圍不變，mid / low 照舊。要刀口邊的特殊零件直接用 `new THREE.CylinderGeometry`。
@@ -161,23 +161,23 @@ docs/            PLAN、DATA_SCHEMA、MODEL_SOURCES
 - 點火順序 1-3-4-2 目前是「直列四缸常見順序」，N20 原廠資料待查證；轉速上限 7,000 rpm 來自 wiki_n20 / bmwtuning_n20。
 - 引擎外殼（缸體、缸頭、氣門室蓋、油底殼…）與車皮都標 `userData.shell`，播放任何動畫時自動半透明。
 - 引擎聲 `src/scene/engineSound.ts`：Web Audio 即時合成（不是錄音），要使用者按下才出聲。
-- **螺栓級拆裝**：純邏輯 `src/core/boltSteps.ts`，介面 `BoltDialog.tsx`，開關在檢視工具（localStorage `n20.boltMode.v1`，預設關）。store 的 `tryRemove/tryInstall` 在 boltMode 時先設 `pendingBolt`；導覽、故意做錯、全部裝回都會跳過（`skipBolts`）。扭力只在 fastener 有 source 時顯示數字。
+- **螺栓級拆裝**：純邏輯 `src/core/boltSteps.ts`，介面 `BoltDialog.tsx`，開關在設定（localStorage `n20.boltMode.v1`，預設關）。store 的 `tryRemove/tryInstall` 在 boltMode 時先設 `pendingBolt`；導覽、故意做錯、全部裝回都會跳過（`skipBolts`）。扭力只在 fastener 有 source 時顯示數字。
 
 
 ## E0–E5 之後（效能與 UIUX，2026-11-12，見 docs/E0–E5_REPORT 與 docs/PERF_BASELINE.md）
 - **按需渲染**：Canvas 是 `frameloop="demand"`，靜止就不畫。任何會讓畫面改變的事都要讓它重畫：store 改變由 `InvalidateOnStore` 自動處理；**不經過 store 的改變**（計時器、材質、環境貼圖、effect 裡改場景）要自己呼叫 `redraw()`（`src/scene/redraw.ts`）；會讓外形改變的（移動、顯示／隱藏）呼叫 `redraw(true)` 連陰影圖一起更新。不要直接用 `invalidate(n)`（n 會累加到 60 格，見 redraw.ts 註解）。持續移動的東西在 `useFrame` 裡每格 `redraw(true)` 續命。
 - 陰影圖不每格重畫（`RedrawDriver` + `shadowMap.autoUpdate = false`）；只轉鏡頭不會更新。新增會動的東西記得 `redraw(true)`。
 - `npm run e2e` 現在會檢查：閒置 3 秒 0 格、每種操作（拖曳、爆炸、剖面、背景、車殼模式、拆下、動畫）畫面真的變、之後會停、L3 畫質、手動切換畫質。新增會影響畫面的操作時，在 `scripts/e2e-smoke.cjs` 加一條 `act(...)`。
-- **畫質**：`src/core/quality.ts` 六級階梯（L0–L5），`?quality=low|mid|high` 對應 L0/L1/L5，`?level=0..5` 直接指定；網址指定時不自動降級。檢視工具有「畫質：自動／流暢／均衡／精緻」，選擇存 localStorage `n20.quality.v1`。新增特效要加進 `QualityProfile`，不要在元件裡自己判斷裝置。
+- **畫質**：`src/core/quality.ts` 六級階梯（L0–L5），`?quality=low|mid|high` 對應 L0/L1/L5，`?level=0..5` 直接指定；網址指定時不自動降級。設定裡有「畫質：自動／流暢／均衡／精緻」，選擇存 localStorage `n20.quality.v1`。新增特效要加進 `QualityProfile`，不要在元件裡自己判斷裝置。
 - AO 可以在執行中關掉：store 的 `postfx` 旗標會讓 `PartNode` 重套透視透明度（`ghostTuning`）。
 - **載入**：`index.html` 只有一個純文字載入畫面（沒有進度條、沒有分階段），第一格畫出來就收（`FirstFrame`），最久 6 秒保險收掉。**不要再加進度條或 compileAsync 閘門**（ZL 2026-11-14 覺得更糟）。`PostFX.tsx` 與教學資料（`core/learnData.ts`，用 `loadLearnData()` / `useFullData()`）是動態載入，**不要從首包會用到的檔案直接 import 它們**。vite 的 `postfx` chunk 只能單向依賴 vendor / three；改分包後一定跑 `npm run e2e`。
 - 射線：每個夠大的 mesh 建 BVH（three-mesh-bvh，`ModelResolver.tsx`，`?bvh=0` 可關），拖曳超過 4 px 時 `DragGuard` 暫停偵測；`disposeObject()` 會一併 `disposeBoundsTree()`。
 - 量測：`?bench=1`（一鍵跑分，結果可複製）、`?stats=1`、`npm run perf`（headless，輸出 docs/perf/latest.json）、`npm run ui`（版面與按鈕大小，輸出 docs/e5/）。改效能相關的東西前後都跑一次，數字寫進報告。
-- 介面：手機把次要控制項收進「⋯」（CSS `.topbar-more`）；手機按鈕最小 44 px、桌機 24 px（`styles.css`）；側欄分頁是 `role=tablist`，左右鍵切換；預設模式是「檢視」；預設視角依畫面長寬比算（`defaultView()`），資訊卡有「看這個零件」；第一次使用引導存 `n20.onboard.v1`。
+- 介面：手機按鈕最小 44 px、桌機 24 px（`styles.css`）；側欄分頁是 `role=tablist`，左右鍵切換；預設視角依畫面長寬比算（`defaultView()`），資訊卡有「看這個零件」；第一次使用引導存 `n20.onboard.v1`。
 - low 畫質的輪圈、碟盤用 16 邊（`chassisParts.ts` 的 `roundZ`）。
 
 ## R6-B 之後（實車照片疊圖，2026-11-12）
-- 檢視工具 →「📷 實車照片疊圖」：純邏輯 `src/core/photoOverlay.ts`（焦距 → 視角、標準視角、讀 EXIF 35mm 等效焦距，有測試），狀態 `src/store/useOverlayStore.ts`（調整值存 localStorage `n20.overlay.v1`），介面 `src/ui/PhotoOverlay.tsx`（React.lazy），鏡頭 `src/scene/OverlayCamera.tsx`。
+- 設定 →「📷 實車照片疊圖」：純邏輯 `src/core/photoOverlay.ts`（焦距 → 視角、標準視角、讀 EXIF 35mm 等效焦距，有測試），狀態 `src/store/useOverlayStore.ts`（調整值存 localStorage `n20.overlay.v1`），介面 `src/ui/PhotoOverlay.tsx`（React.lazy），鏡頭 `src/scene/OverlayCamera.tsx`。
 - **照片只用 `URL.createObjectURL` 放在記憶體**，不上傳、不存 localStorage；ZL 的照片含車牌，仍然不能放進 repo（截圖也不行）。
 - 有照片且面板開著時，3D 鏡頭的視角 = 照片的視角（`cameraVfov(vfovFromFocal35(...), scale)`），只暫時隱藏照片時視角不變；關掉面板回到 42°。
 - `CAR`（photoOverlay.ts）是車身外形常數，要和 Blender 車身一致，`src/scene/bodyModels.test.ts` 會檢查。
@@ -266,5 +266,21 @@ make_backdrop.py ─► build_body.py ─────► bake_ground_shadow.py �
 ## UX1 之後（操作簡化第一階段，2026-12-24，見 docs/UX1_REPORT.md）
 - 帶使用者去看某個零件之前一律呼叫 store 的 `revealPart(part)`：被車殼蓋住就切透視。規則在 `src/core/reveal.ts`（純邏輯，有測試）；新增「從車外直接看得到」的車身件時，把 id 加進 `OUTSIDE_BODY`。
 - 選到的零件被其他零件擋住時，`src/scene/SelectedThrough.tsx` 用橘色透出來（只畫被擋住的像素）。它借用零件的幾何，不能 dispose，也不要掛到零件底下。
-- 導覽 / 小考 / 情境開著時，點 3D 零件不換分頁（`select()`）；導覽維持「檢視」模式，拆裝只靠「做這一步」；離開情境回到「檢視」。
+- 導覽 / 小考 / 情境開著時，點 3D 零件不換分頁（`select()`）；導覽裡拆裝只靠「做這一步」。
 - 「還原畫面」= `resetView()`（鏡頭、車殼、爆炸、剖面、系統顯示全部回預設，已拆零件不動）；只想移鏡頭用 `resetCamera()`。
+
+## UX2 之後（操作簡化第二階段，2026-12-25，見 docs/UX2_REPORT.md）
+- **沒有「檢視 / 拆裝」模式**：點 3D 零件一律只選取。拆下 / 裝回的按鈕只有一份實作：`PartActions.tsx`（資訊卡與畫面上的 `SelectedBar` 共用）。導覽與小考進行中 `SelectedBar` 不給「拆下」。
+- 側欄四個分頁（`DrawerTab`）：零件 `parts` / 動畫 `anim` / 學習 `learn` / 保養 `maint`。「零件」= `PartsPanel`：搜尋框固定在上，下面是清單或選到的零件說明（store `partsList`）。
+- 新控制項放哪裡，照這個分：
+
+```
+設一次就好的偏好（車色、背景、畫質、螺栓級、疊圖、語言、關於） → SettingsMenu（頂列 ⚙ 設定）
+改變「怎麼看」（爆炸圖、剖面、只看某系統）                     → ViewTools（畫面左下「更多檢視」）
+對選到的零件做的事                                           → PartActions
+已拆的零件                                                   → TrayChip（畫面右上，拆了才出現，store `trayOpen`）
+```
+
+- 頂列維持四顆按鈕（變速箱、復原、重做、設定），e2e 會檢查數量；不要再往頂列加。
+- **3D 畫面左上角保留給車款與車色選擇（`CarPicker`）**，不要放別的東西。
+- `.view-dock` 容器是 `pointer-events: none`，裡面的子元素才接滑鼠；新增浮在畫面上的東西照做，不然會擋住轉畫面。

@@ -8,7 +8,6 @@ import { useAppStore } from '../store/useAppStore'
 export function PartTree({ data }: { data: DataBundle }) {
   const lang = useAppStore(s => s.lang)
   const search = useAppStore(s => s.search)
-  const setSearch = useAppStore(s => s.setSearch)
   const expanded = useAppStore(s => s.expanded)
   const expandMany = useAppStore(s => s.expandMany)
   const selectedId = useAppStore(s => s.selectedId)
@@ -24,7 +23,7 @@ export function PartTree({ data }: { data: DataBundle }) {
 
   return (
     <div className="tree">
-      <input className="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={ui('search', lang)} />
+      {filtering && matches.size === 0 && <p className="muted">{ui('noMatch', lang)}</p>}
       <ul>
         {data.graph.roots.map(r => <TreeNode key={r.id} part={r} data={data} visible={visible} matches={matches} expandedSet={expanded} />)}
       </ul>

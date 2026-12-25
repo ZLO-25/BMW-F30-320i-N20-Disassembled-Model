@@ -1,16 +1,15 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { loadData } from '../core/loadData'
 import { ui } from '../core/i18n'
-import { useAppStore } from '../store/useAppStore'
+import { useAppStore, type DrawerTab } from '../store/useAppStore'
 import { Scene } from '../scene/Scene'
-import { PartTree } from './PartTree'
-import { InfoCard } from './InfoCard'
+import { PartsPanel } from './PartsPanel'
 import { AboutModal } from './AboutModal'
-import { Tray } from './Tray'
+import { TrayChip } from './TrayChip'
 import { QualityToast } from './QualityToast'
-import { Onboarding } from './Onboarding'
 import { HintToast } from './HintToast'
-import { ViewTools } from './ViewTools'
+import { ViewBar } from './ViewBar'
+import { SettingsMenu } from './SettingsMenu'
 import { VariantModal } from './VariantModal'
 import { AnimPanel } from './AnimPanel'
 import { MistakeModal } from './MistakeModal'
@@ -26,10 +25,8 @@ const MaintenancePanel = lazy(() => import('./MaintenancePanel').then(m => ({ de
 const PhotoOverlay = lazy(() => import('./PhotoOverlay'))
 const WEBGL = webglSupported()
 
-type TabId = 'tree' | 'info' | 'tray' | 'anim' | 'learn' | 'maint'
-const TABS: { id: TabId; icon: string; key: 'tabTree' | 'info' | 'tray' | 'animations' | 'learn' | 'maint' }[] = [
-  { id: 'tree', icon: '🌲', key: 'tabTree' }, { id: 'info', icon: 'ℹ️', key: 'info' }, { id: 'tray', icon: '📦', key: 'tray' },
-  { id: 'anim', icon: '▶', key: 'animations' }, { id: 'learn', icon: '🎓', key: 'learn' }, { id: 'maint', icon: '🧰', key: 'maint' },
+const TABS: { id: DrawerTab; icon: string; key: 'tabParts' | 'animations' | 'learn' | 'maint' }[] = [
+  { id: 'parts', icon: '🔩', key: 'tabParts' }, { id: 'anim', icon: '▶', key: 'animations' }, { id: 'learn', icon: '🎓', key: 'learn' }, { id: 'maint', icon: '🧰', key: 'maint' },
 ]
 
 export function App() {
@@ -42,30 +39,14 @@ function AppBody() {
   const variant = useAppStore(s => s.variant)
   const data = useMemo(() => loadData(variant ?? 'auto'), [variant])
   const lang = useAppStore(s => s.lang)
-  const setVariant = useAppStore(s => s.setVariant)
   const setVariantModalOpen = useAppStore(s => s.setVariantModalOpen)
-  const trayCountForSwitch = useAppStore(s => s.teardown.units.length)
-  const switchVariant = (v: 'manual' | 'auto') => {
-    if (v === variant) return
-    if (trayCountForSwitch > 0 && !window.confirm(ui('switchVariantConfirm', lang))) return
-    setVariant(v)
-  }
-  const setLang = useAppStore(s => s.setLang)
-  const bodyMode = useAppStore(s => s.bodyMode)
-  const setBodyMode = useAppStore(s => s.setBodyMode)
-  const resetView = useAppStore(s => s.resetView)
   const drawerOpen = useAppStore(s => s.drawerOpen)
   const drawerTab = useAppStore(s => s.drawerTab)
   const setDrawer = useAppStore(s => s.setDrawer)
-  const setAboutOpen = useAppStore(s => s.setAboutOpen)
-  const mode = useAppStore(s => s.mode)
-  const setMode = useAppStore(s => s.setMode)
   const undo = useAppStore(s => s.undo)
   const redo = useAppStore(s => s.redo)
   const canUndo = useAppStore(s => s.history.length > 0)
   const canRedo = useAppStore(s => s.future.length > 0)
-  const trayCount = useAppStore(s => s.teardown.units.length)
-  const [moreOpen, setMoreOpen] = useState(false)
   // E5：手機上免責聲明可以關掉（桌機一律顯示；「關於」頁有全文）
   const [discHidden, setDiscHidden] = useState(() => { try { return localStorage.getItem('n20.disclaimer.v1') === '1' } catch { return false } })
   const dismissDisclaimer = () => { setDiscHidden(true); try { localStorage.setItem('n20.disclaimer.v1', '1') } catch { /* 存不了就下次再顯示 */ } }
@@ -97,33 +78,11 @@ function AppBody() {
       <header className="topbar">
         <h1><span className="title-full">{ui('appTitle', lang)}</span><span className="title-short">{ui('appTitleShort', lang)}</span></h1>
         <div className="topbar-actions">
-          <div className="seg mode" role="group" aria-label={ui('modeLabel', lang)}>
-            <button className={mode === 'inspect' ? 'on' : ''} onClick={() => setMode('inspect')} title={ui('modeInspect', lang)}>🔍<span className="hide-sm"> {ui('modeInspect', lang)}</span></button>
-            <button className={mode === 'teardown' ? 'on' : ''} onClick={() => setMode('teardown')} title={ui('modeTeardown', lang)}>🔧<span className="hide-sm"> {ui('modeTeardown', lang)}</span></button>
-          </div>
+          <button className="variant-btn" onClick={() => setVariantModalOpen(true)} title={ui('variantLabel', lang)} aria-haspopup="dialog"
+            aria-label={`${ui('variantLabel', lang)}：${ui(variant === 'manual' ? 'variantManual' : 'variantAuto', lang)}`}>{ui(variant === 'manual' ? 'variantManual' : 'variantAuto', lang)} <span aria-hidden>▾</span></button>
           <button onClick={undo} disabled={!canUndo} title={`${ui('undo', lang)} (Ctrl+Z)`} aria-label={ui('undo', lang)}>↶<span className="hide-sm"> {ui('undo', lang)}</span></button>
           <button onClick={redo} disabled={!canRedo} title={`${ui('redo', lang)} (Ctrl+Y)`} aria-label={ui('redo', lang)}>↷<span className="hide-sm"> {ui('redo', lang)}</span></button>
-          {/* E5：手機上其餘的控制項收進「⋯」選單（桌機 display: contents，等於沒有這一層） */}
-          <button className="more-btn" aria-expanded={moreOpen} aria-label={ui('moreMenu', lang)} onClick={() => setMoreOpen(o => !o)}>⋯</button>
-          <div className={`topbar-more ${moreOpen ? 'open' : ''}`}>
-            <div className="seg" role="group" aria-label={ui('variantLabel', lang)}>
-              <span className="seg-label">{ui('variantLabel', lang)}</span>
-              <button className={variant === 'manual' ? 'on' : ''} onClick={() => switchVariant('manual')}>{ui('variantManual', lang)}</button>
-              <button className={variant === 'auto' ? 'on' : ''} onClick={() => switchVariant('auto')}>{ui('variantAuto', lang)}</button>
-              <button onClick={() => setVariantModalOpen(true)} title={ui('chooseVariant', lang)}>?</button>
-            </div>
-            <div className="seg" role="group" aria-label={ui('body', lang)}>
-              <span className="seg-label">{ui('body', lang)}</span>
-              {(['solid', 'xray', 'hidden'] as const).map(m => (
-                <button key={m} className={bodyMode === m ? 'on' : ''} onClick={() => setBodyMode(m)}>
-                  {ui(m === 'solid' ? 'bodySolid' : m === 'xray' ? 'bodyXray' : 'bodyHidden', lang)}
-                </button>
-              ))}
-            </div>
-            <button onClick={() => { resetView(); setMoreOpen(false) }} title={ui('resetViewHint', lang)}>⟲ {ui('resetView', lang)}</button>
-            <button onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}>{lang === 'zh' ? 'EN' : '中'}</button>
-            <button onClick={() => { setAboutOpen(true); setMoreOpen(false) }}>{ui('about', lang)}</button>
-          </div>
+          <SettingsMenu />
         </div>
       </header>
 
@@ -137,10 +96,10 @@ function AppBody() {
           {WEBGL ? <Scene data={data} /> : <div className="nowebgl"><p>{ui('noWebgl', lang)}</p></div>}
           <HintToast data={data} />
           <QualityToast />
-          <Onboarding />
-          <ViewTools data={data} />
+          <TrayChip data={data} />
+          <ViewBar data={data} />
           {overlayOpen && WEBGL && <Suspense fallback={null}><PhotoOverlay /></Suspense>}
-          <div className="touch-hint">{ui(mode === 'teardown' ? 'touchHintTeardown' : 'touchHint', lang)}</div>
+          <div className="touch-hint">{ui('touchHint', lang)}</div>
         </div>
 
         <SideResizer label={ui('sideResize', lang)} />
@@ -153,15 +112,12 @@ function AppBody() {
                 className={drawerTab === tb.id ? 'on' : ''} onClick={() => setDrawer(true, tb.id)}>
                 <span className="tab-ico" aria-hidden>{tb.icon}</span>
                 <span className="tab-txt">{ui(tb.key, lang)}</span>
-                {tb.id === 'tray' && trayCount > 0 && <span className="count">{trayCount}</span>}
               </button>
             ))}
             <button className="side-toggle" onClick={() => setDrawer(!drawerOpen)} aria-label="toggle">{drawerOpen ? '▾' : '▴'}</button>
           </div>
           <div className="side-body">
-            <div id="pane-tree" role="tabpanel" aria-labelledby="tab-tree" className={`pane ${drawerTab === 'tree' ? 'show' : ''}`}><PartTree data={data} /></div>
-            <div id="pane-info" role="tabpanel" aria-labelledby="tab-info" className={`pane ${drawerTab === 'info' ? 'show' : ''}`}>{drawerTab === 'info' && <InfoCard data={data} />}</div>
-            <div id="pane-tray" role="tabpanel" aria-labelledby="tab-tray" className={`pane ${drawerTab === 'tray' ? 'show' : ''}`}>{drawerTab === 'tray' && <Tray data={data} />}</div>
+            <div id="pane-parts" role="tabpanel" aria-labelledby="tab-parts" className={`pane ${drawerTab === 'parts' ? 'show' : ''}`}><PartsPanel data={data} /></div>
             <div id="pane-anim" role="tabpanel" aria-labelledby="tab-anim" className={`pane ${drawerTab === 'anim' ? 'show' : ''}`}>{drawerTab === 'anim' && <AnimPanel data={data} />}</div>
             <div id="pane-learn" role="tabpanel" aria-labelledby="tab-learn" className={`pane ${drawerTab === 'learn' ? 'show' : ''}`}><Suspense fallback={<p className="muted">{ui('loading', lang)}</p>}>{drawerTab === 'learn' && <LearnPanel data={data} />}</Suspense></div>
             <div id="pane-maint" role="tabpanel" aria-labelledby="tab-maint" className={`pane ${drawerTab === 'maint' ? 'show' : ''}`}><Suspense fallback={<p className="muted">{ui('loading', lang)}</p>}>{drawerTab === 'maint' && <MaintenancePanel data={data} />}</Suspense></div>

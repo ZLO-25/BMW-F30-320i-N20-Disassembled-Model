@@ -9,7 +9,7 @@ export function HintToast({ data }: { data: DataBundle }) {
   const hint = useAppStore(s => s.hint)
   const clear = useAppStore(s => s.clearHint)
   const select = useAppStore(s => s.select)
-  const setDrawer = useAppStore(s => s.setDrawer)
+  const setTrayOpen = useAppStore(s => s.setTrayOpen)
 
   useEffect(() => {
     if (!hint) return
@@ -32,7 +32,7 @@ export function HintToast({ data }: { data: DataBundle }) {
       {blocked && hint.ids.map(id => (
         <button key={id} className="chip danger" onClick={() => {
           select(id)
-          if (hint.kind === 'blocked_install') setDrawer(true, 'tray')
+          if (hint.kind === 'blocked_install') setTrayOpen(true)
         }}>{name(id)}</button>
       ))}
       <button className="toast-x" onClick={clear} aria-label="close">×</button>
