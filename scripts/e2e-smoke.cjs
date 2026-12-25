@@ -262,6 +262,10 @@ async function main() {
     await page.click('#tab-parts')
 
     // 切換變體 4 次：geometry 數量不該一直漲（允許少量快取差異）
+    // 基準在這裡才量：剛開頁時（p0）模型檔可能還沒載完，慢的機器會量到 43 個，誤判成漏記憶體
+    const g0 = await read()
+    console.log('geometries before variant switches:', g0.geometries)
+    if (g0.geometries < 200) fails.push(`models not loaded before the leak check: ${g0.geometries} geometries`)
     for (let i = 0; i < 4; i++) {
       await gearbox(i % 2 === 0 ? '手排' : '自排')
       await page.waitForTimeout(1200)
@@ -269,7 +273,7 @@ async function main() {
     await page.waitForTimeout(6000)
     const p1 = await read()
     console.log('after 4 variant switches', p1)
-    if (p1.geometries > p0.geometries * 1.3 + 20) fails.push(`geometry leak: ${p0.geometries} → ${p1.geometries}`)
+    if (p1.geometries > g0.geometries * 1.1 + 20) fails.push(`geometry leak: ${g0.geometries} → ${p1.geometries}`)
 
     // 拆引擎飾蓋：點零件樹的搜尋 → 選零件 → 按「拆下」，畫面右上角應出現「已拆 1 件」
     await page.fill('input.search', 'engine_cover')
