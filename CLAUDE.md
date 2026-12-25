@@ -158,7 +158,7 @@ docs/            PLAN、DATA_SCHEMA、MODEL_SOURCES
 - 前避震器 `chs.front_strut_*` 降到 y 0.36（上座頂 0.94），避震塔在車殼裡；不要再把它們調高，會穿出引擎蓋。
 - 車色：`PAINTS`（registry.ts）+ store `paint`（localStorage `n20.paint.v1`），`M.paint()` 會帶 `userData.paint`，`PaintSync` 換色時直接改材質。預設是 ZL 實車的白（近似色，不是色號）。
 - **引擎運轉**：純邏輯在 `src/core/engineCycle.ts`（行程、點火順序、氣門開度、曲柄連桿，有測試）；動畫 `engine_running`（control `'rpm'`）在 `animations.ts` 的 `poseEngine()`。會動的節點：`piston_i` / `rod_i`（piston_rod_set）、`vi_i` / `ve_i`（valve_set）、`bal_0/1`（balance_shafts），其餘整個零件繞 X 轉。幾何常數在 `procedural/engineGeom.ts`，CYL_X 索引 3 = 1 缸（車頭）。
-- 點火順序 1-3-4-2 目前是「直列四缸常見順序」，N20 原廠資料待查證；轉速上限 7,000 rpm 來自 wiki_n20 / bmwtuning_n20。
+- 點火順序 1-3-4-2 來自 ST1111 p.106（排氣門打開順序圖）；轉速上限 7,000 rpm 來自 wiki_n20 / bmwtuning_n20。
 - 引擎外殼（缸體、缸頭、氣門室蓋、油底殼…）與車皮都標 `userData.shell`，播放任何動畫時自動半透明。
 - 引擎聲 `src/scene/engineSound.ts`：Web Audio 即時合成（不是錄音），要使用者按下才出聲。
 - **螺栓級拆裝**：純邏輯 `src/core/boltSteps.ts`，介面 `BoltDialog.tsx`，開關在檢視工具（localStorage `n20.boltMode.v1`，預設關）。store 的 `tryRemove/tryInstall` 在 boltMode 時先設 `pendingBolt`；導覽、故意做錯、全部裝回都會跳過（`skipBolts`）。扭力只在 fastener 有 source 時顯示數字。
@@ -231,7 +231,7 @@ docs/            PLAN、DATA_SCHEMA、MODEL_SOURCES
 - 畫質：`QualityProfile.combustion`（L0 `simple` = 4 步一層雜訊，其餘 `full` = 7 步兩層）。
 - 火星塞 `eng.ignition.spark_plug_set` 的 position.y 是 0.04（F0 從 0.09 降下來），電極在燃燒室頂；燃燒室常數在 `engineGeom.ts`（`ROOF_Y` / `SPARK_Y` / `CROWN_ABOVE_PIN`）。動火星塞、氣門、活塞時一起看。
 - `?stats=1` 另外提供 `window.__n20crank(deg)` 把曲軸擺到指定角度（截圖用）。
-- 點火順序 1-3-4-2 仍待查證（archive.org 的 ST1111 PDF 在雲端連不到）。
+- 點火順序 1-3-4-2 已查到（ST1111 p.106，B4）。
 
 ## B1 之後（Blender 引擎室，2026-12-22，見 docs/B1_BAY_REPORT.md）
 - 引擎室外觀件（飾蓋、加油蓋、空濾盒、濾清器座、機油冷卻器、副水箱、雨刷飾板、膠條、水箱上支架、鈑金、線束）是 Blender 做的 GLB：原始碼 `scripts/blender/build_bay.py`（pip 的 `bpy`，不用裝 Blender 程式），輸出 `public/models/bay.{high,mid,low}.glb`。**改外形改這支 Python，不要手改 GLB**；重跑後一定要 `npm run models:pack` 壓縮，再跑 `npm test`（`bayModels.test.ts` 檢查節點齊全、面數與檔案大小）。
@@ -275,3 +275,19 @@ make_backdrop.py ─► build_body.py ─────► bake_ground_shadow.py �
 - 皮帶的圓心（`BELT_CIRCLES`）要和發電機、壓縮機的 position 一致。
 - 整車關著（實體、沒拆、沒爆炸、沒剖開、沒動畫）時，外殼裡的程式化零件不畫：`PartNode.tsx` 的 `isEnclosed` / `isSealed`。新增「會讓內部露出來」的狀態時要加進 `isSealed`。
 - 對照模式（`CompareView.tsx`）的 `StaticPart` 程式化與 GLB 零件都要畫；把零件改成 GLB 後要開對照模式看一眼。
+
+## B4 之後（F32 420i、選車色、N20 手冊修正，2026-12-25，見 docs/B4_F32_REPORT.md）
+- **兩台車共用 `data/parts`**：車款只在 `data/cars.json` 換模型檔（`models`）與少數文字；載入走 `loadData(variant, car)` → `applyCar()`。不要為 F32 另外複製零件資料，也不要在元件裡判斷 `car === 'f32'`。網址 `?car=f32` 可直接指定。
+- 車色在 `data/paints.json`（色名、色碼要有來源，`color` 是螢幕近似色）。金屬度不要超過 0.3：再高，深色車會變成全黑。
+- F32 模型重做（F30 照舊）：
+
+```
+build_wheel_f32.py ─┐
+build_body_f32.py  ─┼─► CAR=f32 bake_ground_shadow.py ─► npm run models:pack ─► npm test
+CAR=f32 build_bay.py┘
+```
+
+- `build_body_f32.py` 是把 `build_body.py` 當模組用，先設 `CAR=f32` 再蓋掉最上面那些大寫常數（`HANDLES`、`NOTCH`、`WSEND`、`DOORS`…）和 `ring_disp / lamps / front / rear / extras`。改 `build_body.py` 時，只適用 F30 的數字要放進 `CAR == 'f30'`。
+- F32 的縫壁不能用 `planar` 減面（會長出穿過車漆的尖刺）。
+- **DME 在進氣歧管上**（ST1111 p.102–103），不在引擎室右後方；它是 `eng.intake.manifold` 的子件，`accel_pedal_v1` 的電線終點跟著它。
+- F32 參考照片來自 BMW 新聞中心，只能描線與比對，不能放進 repo 或網站。

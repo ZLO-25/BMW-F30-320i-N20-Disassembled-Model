@@ -89,7 +89,7 @@ def warp(V):
     """V：(n, 3) 整車座標 → 對齊新車身後的座標"""
     import body_surface as S
     x, y, z = V.T; a = np.abs(z)
-    glass = np.interp(a, [0, .15, .30, .44, .56, .68, .72], [1.045, 1.04, 1.0, .93, .86, .775, .772])
+    glass = np.interp(a, *np.array(S.WSB)[:, [2, 0]].T) if S.CAR != 'f30' else np.interp(a, [0, .15, .30, .44, .56, .68, .72], [1.045, 1.04, 1.0, .93, .86, .775, .772])
     nx = x + np.maximum(glass - .805, 0) * np.clip((1.70 - x) / .90, 0, 1)
     edge = np.interp(nx, S.hb[::-1, 0], S.hb[::-1, 2]) - .012
     old = np.interp(x, [.8, 1.7, 1.9, 2.0, 2.1], [.862, .858, .845, .80, .74])
@@ -548,22 +548,25 @@ def harness(B):
 
 def wipers(B):
     """雨刷：刷片貼著擋風玻璃下緣，位置是照片反推的（左 = 駕駛側較長）"""
-    from body_surface import WS
+    from body_surface import WS, WSB, CAR
+    dy = 0 if CAR == 'f30' else WSB[0][1] - .975      # 玻璃下緣的高度差
     pid = 'body.wipers'
     def on(z, y):   # 玻璃上高度 y 的點
         xs = np.linspace(.70, 1.06, 90); ys = WS(xs, np.full(90, abs(z))); return float(np.interp(-y, -ys, xs))
     for z0, z1, zp in ((-.52, .07, -.50), (.10, .56, .02)):
-        zs = np.linspace(z0, z1, B.lod(14, 8, 4)); y = lambda z: 1.004 + .012 * abs(z)
+        zs = np.linspace(z0, z1, B.lod(14, 8, 4)); y = lambda z: 1.004 + dy + .012 * abs(z)
         P = [(on(z, y(z)) + .004, y(z) + .006, z) for z in zs]
         B.tube(pid, 'rubber', P, .0045, n=B.lod(8, 6, 4), flat=.8)
         B.tube(pid, 'plastic_black', [(a + .003, b + .008, c) for a, b, c in P[1:-1] if 1] if len(P) > 4 else P, .008, n=B.lod(10, 6, 4), flat=.55)
-        m = (z0 + z1) / 2; q = (on(m, y(m)) + .010, y(m) + .022, m); a = (on(zp, .985) + .024, .978, zp)
+        m = (z0 + z1) / 2; q = (on(m, y(m)) + .010, y(m) + .022, m); a = (on(zp, .985 + dy) + .024, .978 + dy, zp)
         B.tube(pid, 'plastic_black', [a, (a[0] - .006, a[1] + .022, zp + (m - zp) * .2), ((a[0] * .4 + q[0] * .6), q[1] + .004, zp + (m - zp) * .6), q], .0085, n=B.lod(10, 6, 4), flat=.6)
         B.lathe(pid, 'plastic_black', a, [(.019, -.016), (.018, .012), (.013, .016), (0, .017)], n=B.lod(24, 14, 8))
 
 ALL = [wipers, engine_cover, filler_cap, airbox, oil_filter, tank, cowl, seal, support, structure, harness]
 if __name__ == '__main__':
+    # 引擎蓋高度不同的車要各做一包：CAR=f32 python scripts/blender/build_bay.py → bay_f32.*.glb
+    out, car = os.environ.get('BODY_OUT', OUT), os.environ.get('CAR', 'f30'); name = 'bay' if car == 'f30' else f'bay_{car}'
     for d in (sys.argv[1:] or ['high', 'mid', 'low']):
         B = Build(d)
         for f in ALL: f(B)
-        B.export(os.path.join(OUT, f'bay.{d}.glb'))
+        B.export(os.path.join(out, f'{name}.{d}.glb'))

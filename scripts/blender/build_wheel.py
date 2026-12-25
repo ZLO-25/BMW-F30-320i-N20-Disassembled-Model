@@ -35,6 +35,9 @@ MATS.update({
 R0 = .3300                      # 輪胎自由半徑（225/45 R18 = 329.9 mm、255/40 R18 = 330.6 mm，取同一個值）
 FLANGE = .2461                  # 18 吋輪圈外緣（胎唇座 228.6 + 緣高 17.5 mm）
 DROP = .0185                    # 零件原點（y 0.345）到輪心的落差：讓輪胎剛好貼地
+SMOOTH = False      # True：正面的法線由高度函式算（F32），不看三角形
+RINGS, BEVEL = ([.0008, .0022], [.0018], []), ([0, .0008, .0022], [.0016, .00045, 0])      # 正面邊緣的倒角
+LUG, MAT_F, MAT_W, MAT_B = .5, 'wheel_black', 'wheel_black', 'wheel_barrel'      # 螺絲孔在兩組輻條中間（.5）或正對輻條（0）；正面與側壁的材質。F32 在 build_wheel_f32.py 覆寫
 FACE = .1165                    # 輪圈外緣平面離零件原點的距離（車外方向）
 
 def rot(P, a):
@@ -82,7 +85,7 @@ def face_z(x, y, L):
     t = np.clip((np.abs(u) - o) / (w / 2 + 1e-9), -1, 1); z += np.where(web < .5, .0016 * t * ss(.09, .13, r), 0)      # 輻條面微微外高內低
     return z
 def rim_face(B):
-    S, _ = face_outline(); h = B.lod(.0050, .0080, .014); e = B.lod([.0008, .0022], [.0018], [])
+    S, _ = face_outline(); h = B.lod(.0050, .0080, .014); e = B.lod(*RINGS)
     def ringpts(c):
         n = max(8, int(c.length / h)); return np.array([c.interpolate(t, normalized=True).coords[0] for t in np.linspace(0, 1, n, endpoint=False)])
     V, E, D = [], [], []
@@ -98,40 +101,46 @@ def rim_face(B):
     g = B.lod(.0085, .013, .024); xx, yy = np.meshgrid(np.arange(-.25, .25, g), np.arange(-.25, .25, g * .866)); xx[1::2] += g / 2; inner = base.buffer(-(e[-1] if e else 0) - g * .45); k = contains_xy(inner, xx, yy); V.extend(np.stack([xx[k], yy[k]], 1).tolist()); D.extend([.01] * int(k.sum()))
     v, _, f, ov, _, _ = delaunay_2d_cdt([tuple(p) for p in V], E, [], 0, 1e-6); P = np.array([tuple(p) for p in v]); F = np.array([t for t in f if len(t) == 3]); c = P[F].mean(1); F = F[contains_xy(base, c[:, 0], c[:, 1])]
     dd = np.array([min(D[i] for i in o) if o else .01 for o in ov]); z = face_z(P[:, 0], P[:, 1], None)
-    z -= np.interp(dd, [0, .0008, .0022], [.0016, .00045, 0]) if B.d != 'low' else 0
+    z -= np.interp(dd, *BEVEL) if B.d != 'low' else 0
     M = np.stack([P[:, 0], P[:, 1], z], 1); f3 = M[F]; fl = np.cross(f3[:, 1] - f3[:, 0], f3[:, 2] - f3[:, 0])[:, 2] < 0; F[fl] = F[fl][:, ::-1]
-    top = Me(M, nrm_mesh(M, F), F); walls = []
+    top = Me(M, nrm_mesh(M, F) if not SMOOTH else analytic(base, P, z), F); walls = []
     for P in outer:                                                                  # 往內的側壁（帶一點拔模角）
         Q = np.vstack([P, P[:1]]); t = nrm(np.gradient(Q, axis=0)); t[0] = t[-1] = nrm(t[0] + t[-1]); n = np.stack([t[:, 1], -t[:, 0]], 1); s = 1 if contains_xy(base, *(Q[0] - n[0] * 1e-4)) else -1; n = n * s
-        zt = face_z(Q[:, 0], Q[:, 1], None) - (.0016 if B.d != 'low' else 0); r = np.hypot(*Q.T); dep = np.interp(r, [.05, .10, .20, .2435], [.020, .030, .034, .030]); lv = B.lod([0, .35, 1], [0, 1], [0, 1])
+        zt = face_z(Q[:, 0], Q[:, 1], None) - (BEVEL[1][0] if B.d != 'low' else 0); r = np.hypot(*Q.T); dep = np.interp(r, [.05, .10, .20, .2435], [.020, .030, .034, .030]); lv = B.lod([0, .35, 1], [0, 1], [0, 1])
         G = np.stack([np.c_[Q + n * .10 * dep[:, None] * k, zt - dep * k] for k in lv], 1); w = grid(G); w.N = nrm(np.repeat(np.c_[n, np.full(len(n), .10)], len(lv), 0)); walls.append(w)
     return top, walls
 
+def analytic(base, P, z, h=2e-4):
+    import shapely
+    edge = base.boundary
+    def Z(q):
+        pt = shapely.points(q); d = shapely.distance(edge, pt); d = np.where(shapely.contains_xy(base, q[:, 0], q[:, 1]), d, 0); return face_z(q[:, 0], q[:, 1], None) - np.interp(d, *BEVEL)
+    gx, gy = ((Z(P + o) - Z(P - o)) / (2 * h) for o in (np.array([h, 0]), np.array([0, h]))); return nrm(np.stack([-gx, -gy, np.ones(len(P))], 1))
 def rim(B, pid, width, turn):
     """turn：輪圈停在哪個角度（照 ZL 側面照，前後輪不同才自然）"""
     f = FACE; n = B.lod(120, 64, 32); put = lambda m, mt: B.put(pid, mt, sh(m), None, False)
     c_, s_ = math.cos(math.radians(turn)), math.sin(math.radians(turn)); Rz = np.array([[c_, s_, 0], [-s_, c_, 0], [0, 0, 1]])
     def sh(m): m.V = m.V @ Rz + [0, -DROP, f]; m.N = m.N @ Rz; return m
-    top, walls = rim_face(B); put(top, 'wheel_black')
-    for w in walls: put(w, 'wheel_black')
+    top, walls = rim_face(B); put(top, MAT_F)
+    for w in walls: put(w, MAT_W)
     # 外緣 + 往內的斜唇（照片裡輻條之間看得到的兩圈亮線就是這兩道轉折）
     lip = [(.2440, -.0110), (.2461, -.0085), (.2463, -.0030), (.2452, -.0006), (.2436, 0), (.2412, -.0004), (.2394, -.0020), (.2378, -.0058), (.2366, -.0085), (.2335, -.0135), (.2272, -.0205), (.2235, -.0245), (.2205, -.0290)]
-    lip = B.lod(lip, lip[::2], lip[1::4] + [lip[-1]]); [put(m, 'wheel_black') for m in lathe(lip[::-1], n)]
+    lip = B.lod(lip, lip[::2], lip[1::4] + [lip[-1]]); [put(m, MAT_F) for m in lathe(lip[::-1], n)]
     b = width; bar = [(.2205, -.0290), (.2140, -.0400), (.2095, -.0560), (.2070, -.0800), (.2050, -.1100), (.2050, -b + .045), (.2120, -b + .025), (.2205, -b + .012), (.2300, -b + .004), (.2461, -b)]
-    [put(m, 'wheel_barrel') for m in lathe(B.lod(bar, bar[::2] + [bar[-1]], [bar[0], bar[4], bar[-1]])[::-1], n)]
+    [put(m, MAT_B) for m in lathe(B.lod(bar, bar[::2] + [bar[-1]], [bar[0], bar[4], bar[-1]])[::-1], n)]
     # 桶身外側（拆下來從背面看）
     [put(m, 'wheel_barrel') for m in lathe([(.2461, -b - .002), (.2286, -b + .006), (.2100, -b + .040), (.2110, -.050), (.2286, -.022), (.2440, -.0110)], B.lod(72, 36, 24))]
     # 輪轂背面的安裝盤
     [put(m, 'wheel_barrel') for m in lathe([(.036, -.072), (.080, -.072), (.080, -.072), (.0975, -.060), (.0985, -.052)], B.lod(48, 28, 16))]
     # 螺絲孔裡的螺絲、孔底；中心蓋（素面）
     for k in range(5):
-        c = rot(np.array([0, .060]), (k + .5) * 2 * math.pi / 5); at = np.array([*c, 0])
+        c = rot(np.array([0, .060]), (k + LUG) * 2 * math.pi / 5); at = np.array([*c, 0])
         def mv(m, dz=0): m.V = m.V + at + [0, 0, dz]; return m
         for m in lathe([(0, -.0620), (.0172, -.0620)][::-1], B.lod(20, 12, 8)): put(mv(m), 'wheel_barrel')
         for m in lathe([(.0148, -.0615), (.0148, -.0585), (.0148, -.0585), (.0108, -.0565)][::-1][::-1], B.lod(20, 12, 8)): put(mv(m), 'wheel_bolt')
         if B.d != 'low':
             for m in lathe([(.0096, -.0580), (.0096, -.0465), (.0096, -.0465), (.0088, -.0455), (.0088, -.0455), (0, -.0455)], 6): put(mv(m), 'wheel_bolt')
-    for m in lathe([(.0350, -.0385), (.0345, -.0345), (.0338, -.0338)], B.lod(48, 28, 14)): put(m, 'wheel_black')
+    for m in lathe([(.0350, -.0385), (.0345, -.0345), (.0338, -.0338)], B.lod(48, 28, 14)): put(m, MAT_W)
     for m in lathe([(.0338, -.0338), (.0331, -.0332), (.0325, -.0335)], B.lod(48, 28, 14)): put(m, 'wheel_trim')
     for m in lathe([(.0325, -.0336), (.0220, -.0322), (.0110, -.0315), (0, -.0313)], B.lod(48, 28, 14)): put(m, 'wheel_cap')
     # 氣嘴

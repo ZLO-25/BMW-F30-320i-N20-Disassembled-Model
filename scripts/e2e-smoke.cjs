@@ -112,6 +112,14 @@ async function main() {
     await act('body x-ray', () => page.click('.topbar button:has-text("透視")'))
     await act('body hidden', () => page.click('.topbar button:has-text("隱藏")'))
     await act('body solid', () => page.click('.topbar button:has-text("實體")'))
+    // B4：左上角的車款與車色
+    await page.click('.car-fab')
+    await act('pick a paint', () => page.click('.car-pop .paints button:has-text("埃斯托藍")'))
+    await act('switch to F32', () => page.click('.car-pop .cars button:has-text("F32")'), { maxMs: 90000 })
+    if (!(await page.textContent('.car-fab')).includes('F32')) fails.push('[B4] car button does not say F32 after switching')
+    await act('switch back to F30', () => page.click('.car-pop .cars button:has-text("F30")'), { maxMs: 90000 })
+    if (!(await page.textContent('.car-fab')).includes('埃斯托藍')) fails.push('[B4] F30 forgot its paint after switching cars')
+    await page.keyboard.press('Escape')
     await act('reset camera after orbit', async () => {
       const box = await page.locator('canvas').first().boundingBox()
       await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.4)

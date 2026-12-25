@@ -45,7 +45,7 @@ registerProcedural('brake_pedal_v1', (d) => {
 
 /**
  * 油門踏板 v1（示意）：地板鉸鏈式電子油門踏板模組。踏板只是個位置感知器，沒有拉線；
- * 感知器的電線經防火牆接到 DME（elec.dme，(0.72, 0.92, 0.55)），DME 再控制電子節氣門馬達。
+ * 感知器的電線經防火牆接到 DME（elec.dme，進氣歧管上，(1.11, 0.716, −0.272)），DME 再控制電子節氣門馬達。
  * 原點 = 踏板鉸鏈在地板上的那一點；零件 position = (0.30, 0.27, −0.27)。
  *
  *   側視：       ╲ 踏板墊（約 x 0.41, y 0.46）
@@ -70,10 +70,10 @@ registerProcedural('accel_pedal_v1', (d) => {
   pedal.add(mesh(rbox(d, 0.014, L, 0.05, 0.004), M.darkSteel(), -Math.sin(lean) * L / 2, Math.cos(lean) * L / 2, 0, 0, 0, lean))
   pedal.add(mesh(rbox(d, 0.012, 0.15, 0.055, 0.005), M.rubber(), -Math.sin(lean) * L, Math.cos(lean) * L, 0, 0, 0, lean))
   g.add(pedal)
-  // 電線：感知器插頭 → 沿座艙往防火牆 → 穿過防火牆 → 引擎室裡斜向右到 DME
+  // 電線：感知器插頭 → 沿座艙往防火牆 → 穿過防火牆 → 引擎室裡沿引擎左後方到進氣歧管上的 DME
   g.add(mesh(tube(d, [
     W2A(0.23, 0.32, -0.24), W2A(0.35, 0.45, -0.22), W2A(0.5, 0.62, -0.2), W2A(0.6, 0.72, -0.19),
-    W2A(0.64, 0.76, -0.15), W2A(0.66, 0.85, 0.2), W2A(0.7, 0.9, 0.48), W2A(0.72, 0.9, 0.52),
+    W2A(0.66, 0.79, -0.12), W2A(0.73, 0.8, -0.14), W2A(0.81, 0.765, -0.2), W2A(0.9, 0.735, -0.26), W2A(1.01, 0.718, -0.272),
   ], 0.004), M.blackPlastic()))
   return g
 })
@@ -91,7 +91,8 @@ registerProcedural('sensor_pair_v1', (d) => grp('',
 // ───────────────────────── 車身蓋板 ─────────────────────────
 // 前後保桿、行李廂蓋、引擎蓋改用 Blender 做：scripts/blender/build_body.py → public/models/body.lod.glb
 registerProcedural('undertray_v1', (d) => grp('',
-  mesh(rbox(d, 1.3, 0.01, 1.1, 0.02), M.dark()),
+  mesh(rbox(d, 0.98, 0.01, 1.1, 0.02), M.dark(), -0.16, 0, 0),
+  mesh(rbox(d, 0.35, 0.01, 1.1, 0.02), M.dark(), 0.49, 0.035, 0, 0, 0, 0.21),   // 前段往上翹，接到前保桿下緣
   mesh(rbox(d, 0.4, 0.01, 0.3, 0.01), M.dark(), 0, 0.005, 0),
 ))
 
