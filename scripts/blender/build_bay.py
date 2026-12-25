@@ -163,6 +163,53 @@ class Build:
             k = ob.modifiers.new('d', 'DECIMATE'); k.ratio = .18
         self.add(pid, data, mat, normals=True)
 
+    def contour(self, pid, mat, P, fn, rings, lines, step, skirt=.02, r=.006, wall=.004, dome=()):
+        """和 field 一樣是高度圖，但網格沿著折線排：rings = [(距離函式, [等距值…])]、lines = [折線…]。
+        折線上一定有整排頂點，法線直接由高度函式算，所以邊緣不會像「先鋪方格再減面」那樣起皺。"""
+        from mathutils.geometry import delaunay_2d_cdt
+        from skimage.measure import approximate_polygon, find_contours
+        P = np.asarray(P, float); h = .0006; tol = self.lod(.00010, .00022, .0007); far = self.lod(.010, .016, .05)
+        full = lambda X, Z, D: fn(X, Z, D) - r * (1 - rnd(D - wall, r)) - skirt * (1 - np.clip(D / wall, 0, 1))
+        (x0, z0), (x1, z1) = P.min(0) - .004, P.max(0) + .004
+        X, Z = np.meshgrid(np.arange(x0, x1, h), np.arange(z0, z1, h), indexing='ij'); d0 = sdf(P, X, Z)
+        V, E = [], []
+        def put(q, closed):
+            q = np.asarray(q, float); a = approximate_polygon(q, tol)                  # 直的地方點少、轉彎處點多
+            seq = [a[0]]
+            for u, v in zip(a[:-1], a[1:]):
+                n = max(1, math.ceil(np.linalg.norm(v - u) / far)); seq += [u + (v - u) * k / n for k in range(1, n + 1)]
+            if closed: seq = seq[:-1]
+            k = len(V); V.extend(seq); E.extend((k + i, k + i + 1) for i in range(len(seq) - 1))
+            if closed: E.append((k + len(seq) - 1, k))
+        rim = self.lod([.003, wall - .0002, wall + r * .05, wall + r * .18, wall + r * .42, wall + r * .72, wall + r * 1.02], [wall - .0002, wall + r * .10, wall + r * .45, wall + r * 1.02], [wall, wall + r * .7])
+        for f, lv in [(lambda X, Z: d0, [.00005] + rim)] + rings:
+            F = f(X, Z)
+            for c in lv:
+                for q in find_contours(F, c):
+                    q = np.array([x0, z0]) + q * h; put(q, bool(np.allclose(q[0], q[-1])))
+        for c in dome:                                                                 # 緩坡上的等高線：碰到折線附近就斷開，不然交叉處會起皺
+            for q in find_contours(d0, c):
+                q = np.array([x0, z0]) + q * h; g1 = rings[0][0](q[:, :1], q[:, 1:])[:, 0]; ok = (g1 < min(rings[0][1]) - .003) | (g1 > max(rings[0][1]) + .003)
+                for s in np.split(np.arange(len(q)), np.flatnonzero(np.diff(ok.astype(int))) + 1):
+                    if ok[s[0]] and len(s) > 8: put(q[s], False)
+        for q in lines: put(q, False)
+        K = np.array(V); g = step; gx, gz = np.meshgrid(np.arange(x0, x1, g), np.arange(z0, z1, g * .866), indexing='ij')
+        G = np.stack([(gx + (np.arange(gx.shape[1]) % 2) * g / 2).ravel(), gz.ravel()], 1); from scipy.spatial import cKDTree
+        G = G[(cKDTree(K).query(G)[0] > g * .5) & (sdf(P, G[:, :1], G[:, 1:])[:, 0] > wall + r)]
+        v, _, t, *_ = delaunay_2d_cdt([Vector(p) for p in np.concatenate([K, G]).tolist()], E, [], 0, 1e-5)
+        v = np.array([tuple(p) for p in v]); t = np.array(t); m = v[t].mean(1); t = t[sdf(P, m[:, :1], m[:, 1:])[:, 0] > 0]
+        used = np.unique(t); mp = -np.ones(len(v), int); mp[used] = np.arange(len(used)); v = v[used]; t = mp[t]
+        def Y(q): return full(q[:, :1], q[:, 1:], np.maximum(sdf(P, q[:, :1], q[:, 1:]), 0))[:, 0]
+        e = .0003; dn = lambda k: (Y(v + e * np.eye(2)[k]) - Y(v - e * np.eye(2)[k])) / (2 * e)
+        N = np.stack([-dn(0), dn(1), np.ones(len(v))], 1); N /= np.linalg.norm(N, axis=1, keepdims=True)
+        co = np.stack([v[:, 0], -v[:, 1], Y(v)], 1); a, b, c = (co[t[:, k]] for k in range(3))
+        flip = np.cross(b - a, c - a)[:, 2] < 0; t[flip] = t[flip][:, ::-1]
+        me = bpy.data.meshes.new('c'); me.from_pydata(co.tolist(), [], t.tolist()); me.shade_smooth(); me.normals_split_custom_set_from_vertices(N.tolist())
+        u = me.copy(); b = bmesh.new(); b.from_mesh(u); bmesh.ops.reverse_faces(b, faces=b.faces[:])   # 內側：拆下來翻面看不會破洞
+        for w in b.verts: w.co.z -= .004
+        b.to_mesh(u); b.free(); k = self.add(pid, u, mat, 60).modifiers.new('d', 'DECIMATE'); k.ratio = .18
+        self.add(pid, me, mat, normals=True); print('contour', pid, self.d, len(t))
+
     # ── 基本件 ──
     def tf(self, me, at, rot=(0, 0, 0)):
         """rot：繞整車 x, y, z 軸的角度（度）"""
@@ -281,11 +328,19 @@ def engine_cover(B):
         y = .872 + .012 * ss(0, .06, D) + .010 * (1 - ((X - 1.30) / .20) ** 2 - ((Z - .04) / .32) ** 2) * ss(0, .06, D)
         y = y + .010 * ss(0, .005, d1) - .0022 * bump(d1 + .003, .0018)            # 上層平台與分模溝
         for a, b in slats:                                                         # 後左方四道導風刻紋
-            d, t = seg(a, b, X, Z); w = .012 * np.sin(math.pi * np.clip(t * .92 + .04, 0, 1)) + 1e-5
-            y = y - np.where(X > a[0] + (b[0] - a[0]) * t, .008 * np.clip(1 - d / w, 0, 1), .008 * np.clip(1 - d / (w * .25), 0, 1))
+            d, t = seg(a, b, X, Z); q = np.sin(math.pi * np.clip(t * .92 + .04, 0, 1)); w = .012 * q + 1e-5; q = B.lod(.008, .008, 0) * ss(.12, .60, q)      # 兩端收淺，不會像被剪斷
+            y = y - q * np.where(X > a[0] + (b[0] - a[0]) * t, np.clip(1 - d / w, 0, 1), np.clip(1 - d / (w * .25), 0, 1))
         d, t = seg(*strip, X, Z); y = y + .0012 * ss(.021, .018, d)                # 中央長條底座
         return y - .0025 * ss(.036, .033, np.hypot(X - badge[0], Z - badge[1]))
-    B.field(pid, 'plastic_black', P0, fn, 17000, h=.0013, skirt=.062, r=.009, wall=.006)
+    lines = []
+    for a, b in slats:                                                             # 刻紋：谷底、緩坡外緣、陡坡外緣各一條線
+        a, b = np.array(a), np.array(b); u = np.linspace(-.02, 1.02, 40)[:, None]; tt = np.clip(u, 0, 1); w = .012 * np.sin(math.pi * np.clip(tt * .92 + .04, 0, 1)); n = np.array([(b - a)[1], -(b - a)[0]]) / np.linalg.norm(b - a)
+        n = n if n[0] > 0 else -n; lines += [a + (b - a) * u + n * w * k for k in B.lod((-.30, -.22, -.03, .08, .90, 1.10), (-.29, -.02, .08, 1.04), ())]
+    B.contour(pid, 'plastic_black', P0, fn, [
+        (lambda X, Z: sdf(P1, X, Z), B.lod([-.022, -.017, -.0125, -.0088, -.0058, -.0044, -.0036, -.0024, -.0014, .0002, .0014, .0025, .0036, .0050, .0085], [-.022, -.015, -.0095, -.0052, -.0030, -.0006, .0014, .0036, .0052], [0, .005])),
+        (lambda X, Z: seg(*strip, X, Z)[0], B.lod([.0178, .0195, .0212], [.0180, .0210], [])),
+        (lambda X, Z: np.hypot(X - badge[0], Z - badge[1]), B.lod([.0328, .0345, .0362], [.0330, .0360], []))], lines, B.lod(.012, .020, .06), skirt=.062, r=.009, wall=.006,
+        dome=B.lod((.021, .027, .033, .039, .045, .051, .057, .063, .070), (.024, .034, .044, .054, .064), (.045,)))
     top = lambda x, z: float(fn(np.array([[x]]), np.array([[z]]), np.array([[.2]]))[0, 0])
     if B.d != 'low':
         for k in (-2.6, -1.5, 1.5, 2.6):
@@ -342,9 +397,10 @@ def airbox(B):
 
 def oil_filter(B):
     h = 'eng.lube.oil_filter_housing'; f = 'eng.lube.oil_filter'; c = 'eng.lube.oil_cooler'; x, z = 1.475, -.18; q = .045   # q：濾芯座比原本高 4.5 公分，照片上蓋子和飾蓋前緣差不多高
-    B.lathe(h, 'cast_alu', (x, .695 + q, z), [(0, -.065), (.026, -.063), (.036, -.05), (.0385, .045), (.044, .05), (.044, .062), (.038, .064), (0, .064)])
-    B.box(h, 'cast_alu', (x + .034, .70 + q, z - .012), (.03, .085, .075), .010); B.box(h, 'cast_alu', (x - .035, .70 + q, z + .02), (.045, .022, .05), .006)
+    B.lathe(h, 'plastic_black', (x, .695 + q, z), [(0, -.065), (.026, -.063), (.036, -.05), (.0385, .045), (.044, .05), (.044, .062), (.038, .064), (0, .064)])
+    B.box(h, 'plastic_black', (x + .034, .70 + q, z - .012), (.03, .085, .075), .010); B.box(h, 'plastic_black', (x - .035, .70 + q, z + .02), (.045, .022, .05), .006)
     for yy in (.717, .775): B.bolt(h, (x - .045, yy, z + .045), .010)
+    # 濾芯座本體是塑膠（ST1111 p.84），鋁的是旁邊的冷卻器
     # 濾清器蓋（黑色塑膠，側面有直肋，頂部有六角）與裡面的濾芯
     B.lathe(f, 'plastic_black', (x, .775 + q, z), [(.040, -.022), (.0425, -.016), (.0425, .012), (.039, .019), (.030, .023), (.014, .024), (0, .0245)])
     for a in np.arange(0, 360, B.lod(11.25, 22.5, 90)):

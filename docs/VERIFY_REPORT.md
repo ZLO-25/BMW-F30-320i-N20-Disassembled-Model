@@ -1,13 +1,13 @@
 # 資料查證報表（自動產生）
 
-產生時間：2026-11-02
+產生時間：2026-12-25
 
 | 可信度 | 數量 | 比例 |
 |---|---|---|
-| verified（原廠） | 0 | 0.0% |
-| community（社群/維修網站） | 55 | 18.9% |
-| unverified（待查證） | 236 | 81.1% |
-| 合計 | 291 | 100% |
+| verified（原廠） | 22 | 6.6% |
+| community（社群/維修網站） | 68 | 20.4% |
+| unverified（待查證） | 243 | 73.0% |
+| 合計 | 333 | 100% |
 
 ## 待查證清單
 
@@ -38,6 +38,7 @@
 | brk.r_rotor_r | torque:定位螺絲 / Set screw |
 | brk.r_rotor_r | partNumber |
 | brk.master_cylinder | partNumber |
+| brk.pedal | partNumber |
 | brk.abs_module | partNumber |
 | body.hood | torque:鉸鏈螺絲 / Hinge bolts |
 | body.hood | partNumber |
@@ -45,8 +46,13 @@
 | body.rear_bumper | partNumber |
 | body.trunk_lid | partNumber |
 | body.undertray | partNumber |
-| body.cabin_filter | partNumber |
+| body.cabin_filter | torque:隔音飾板與濾網蓋 T20 螺絲 / T20 screws, trim panel and filter lid |
 | body.wipers | partNumber |
+| body.bay_seal | partNumber |
+| body.cowl_panel | torque:隔板卡扣與螺絲 / Panel clips and screws |
+| body.cowl_panel | partNumber |
+| body.radiator_support | torque:支架固定螺絲 / Support bolts |
+| body.radiator_support | partNumber |
 | chs.trans_crossmember | partNumber |
 | chs.wheel_fl | partNumber |
 | chs.wheel_fr | partNumber |
@@ -103,11 +109,12 @@
 | elec.battery | partNumber |
 | elec.ibs | partNumber |
 | elec.dme | partNumber |
+| elec.accel_pedal | partNumber |
 | elec.cam_sensors | partNumber |
 | elec.knock_sensors | partNumber |
 | elec.coolant_temp_sensor | partNumber |
 | elec.oil_pressure_sensor | partNumber |
-| eng.assembly | spec:compression |
+| elec.engine_harness | partNumber |
 | eng.assembly | torque:引擎腳螺絲 / Engine mount bolts |
 | eng.head.cylinder_head | torque:缸頭螺絲 / Cylinder head bolts |
 | eng.head.cylinder_head | partNumber |
@@ -179,6 +186,7 @@
 | eng.cooling.thermostat | partNumber |
 | eng.cooling.hoses | partNumber |
 | eng.cooling.radiator | partNumber |
+| eng.cooling.expansion_tank | partNumber |
 | eng.cooling.fan | partNumber |
 | eng.lube.oil_filter_housing | torque:濾芯座對缸體螺絲 / Housing-to-block bolts |
 | eng.lube.oil_filter_housing | partNumber |
@@ -232,7 +240,6 @@
 | mnt.oil | consumable:Drain plug washer |
 | mnt.air_filter | consumable:Air filter element |
 | mnt.cabin_filter | interval:taiwanConservative |
-| mnt.cabin_filter | consumable:Cabin filter (activated carbon recommended) |
 | mnt.spark_plugs | consumable:Spark plugs ×4 |
 | mnt.coolant | consumable:BMW-approved coolant |
 | mnt.brake_fluid | consumable:Brake fluid |
