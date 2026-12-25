@@ -1,8 +1,8 @@
 import type { DataBundle } from '../core/loadData'
-import { partName, t, ui, fmt, SYSTEM_NAMES, type Lang } from '../core/i18n'
+import { partName, t, ui, SYSTEM_NAMES, type Lang } from '../core/i18n'
 import { descendants } from '../core/partGraph'
-import { unitOf } from '../core/disassembly'
 import { useAppStore } from '../store/useAppStore'
+import { PartActions } from './PartActions'
 import { ConfidenceBadge, ConfidenceLegend } from './ConfidenceBadge'
 
 export function SourceLink({ id, data, lang }: { id: string | null; data: DataBundle; lang: Lang }) {
@@ -19,42 +19,14 @@ export function InfoCard({ data }: { data: DataBundle }) {
   const lang = useAppStore(s => s.lang)
   const selectedId = useAppStore(s => s.selectedId)
   const select = useAppStore(s => s.select)
-  const teardown = useAppStore(s => s.teardown)
   const removedIds = useAppStore(s => s.removedIds)
-  const tryRemove = useAppStore(s => s.tryRemove)
-  const focusPart = useAppStore(s => s.focusPart)
-  const revealPart = useAppStore(s => s.revealPart)
-  const tryInstall = useAppStore(s => s.tryInstall)
   const toolsInHand = useAppStore(s => s.toolsInHand)
   const toggleTool = useAppStore(s => s.toggleTool)
   const part = selectedId ? data.graph.byId.get(selectedId) : undefined
 
   if (!part) return <div className="card empty"><p>{ui('selectHint', lang)}</p><ConfidenceLegend lang={lang} /></div>
 
-  const lookAt = () => { revealPart(part); focusPart(part.id) }
-
-  const ActionBar = () => {
-    if (!part.removable) return <div className="actions"><span className="status fixed">🔒 {ui('statusFixed', lang)}</span><button onClick={lookAt}>🎯 {ui('focusPart', lang)}</button></div>
-    const removed = removedIds.has(part.id)
-    const unit = removed ? unitOf(teardown, part.id) : undefined
-    if (removed && unit && unit.root !== part.id) {
-      const rp = data.graph.byId.get(unit.root)
-      return <div className="actions"><span className="status removed">{fmt(ui('statusCarried', lang), { p: rp ? partName(rp.name) : unit.root })}</span>
-        <button onClick={() => select(unit.root)}>→</button></div>
-    }
-    const carried = removed ? [] : descendants(data.graph, part.id).filter(d => !removedIds.has(d.id))
-    return (
-      <div className="actions">
-        <span className={`status ${removed ? 'removed' : 'installed'}`}>{removed ? '📦 ' + ui('statusRemoved', lang) : '✔ ' + ui('statusInstalled', lang)}</span>
-        {removed
-          ? <button className="primary" onClick={() => tryInstall(data.graph, part.id)}>⤺ {ui('install', lang)}</button>
-          : <button className="primary" onClick={() => tryRemove(data.graph, part.id)}>🔧 {ui('remove', lang)}</button>}
-        {!removed && <button onClick={lookAt}>🎯 {ui('focusPart', lang)}</button>}
-        {carried.length > 0 && <p className="muted small">{ui('removeEffect', lang)}{carried.slice(0, 6).map(c => t(c.name, lang)).join('、')}{carried.length > 6 ? ` …(+${carried.length - 6})` : ''}</p>}
-      </div>
-    )
-  }
-
+  const carried = !part.removable || removedIds.has(part.id) ? [] : descendants(data.graph, part.id).filter(d => !removedIds.has(d.id))
   const levelKey = (['level0', 'level1', 'level2', 'level3'] as const)[part.level]
   const toolName = (id: string) => { const tl = data.tools.get(id); return tl ? partName(tl.name) : id }
 
@@ -72,7 +44,10 @@ export function InfoCard({ data }: { data: DataBundle }) {
         {part.shape.source && <> · <SourceLink id={part.shape.source} data={data} lang={lang} /></>}
       </p>
 
-      <ActionBar />
+      <div className="actions">
+        <PartActions part={part} data={data} />
+        {carried.length > 0 && <p className="muted small">{ui('removeEffect', lang)}{carried.slice(0, 6).map(c => t(c.name, lang)).join('、')}{carried.length > 6 ? ` …(+${carried.length - 6})` : ''}</p>}
+      </div>
 
       <section className="layer universal">
         <h3>{ui('universal', lang)}</h3>

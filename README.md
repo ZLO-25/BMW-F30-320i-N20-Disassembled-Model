@@ -72,5 +72,5 @@ scripts/         validate、reportVerify
 src/core/        schema（Zod）、相依圖、拆裝規則 disassembly、學習進度 progress、i18n、資料載入（純邏輯，有測試）
 src/scene/       R3F 場景、ModelResolver、animations（運轉動畫）、PerfStats（?stats=1）、procedural/ 產生器與合併網格 optimize
 src/store/       Zustand
-src/ui/          零件樹、資訊卡、托盤、動畫面板、學習（等級 / 導覽 / 小考 / 情境任務）、保養分頁、錯誤示範對話框、手排 vs 自排 對照、關於頁、樣式
+src/ui/          四個分頁（零件 / 動畫 / 學習 / 保養）、3D 畫面上的選取列與已拆清單、設定、學習（等級 / 導覽 / 小考 / 情境任務）、錯誤示範對話框、手排 vs 自排 對照、關於頁、樣式
 ```

@@ -111,7 +111,7 @@ async function main() {
       // 切換變速箱
       if (!process.env.PERF_SKIP_SWITCH) {
         const before = await read()
-        for (let i = 0; i < 6; i++) { await page.click(`.seg button:has-text("${i % 2 === 0 ? '手排' : '自排'}")`); await sleep(q === 'low' ? 1500 : 3000) }
+        for (let i = 0; i < 6; i++) { await page.click('.variant-btn'); await page.click(`.variant-card:has-text("${i % 2 === 0 ? '手排' : '自排'}")`); await sleep(q === 'low' ? 1500 : 3000) }
         await sleep(5000)
         const after = await read()
         run.switch6 = { texturesBefore: before.textures, texturesAfter: after.textures, geometriesBefore: before.geometries, geometriesAfter: after.geometries }

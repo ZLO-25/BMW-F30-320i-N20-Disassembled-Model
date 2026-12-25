@@ -166,7 +166,7 @@ validate 會檢查：`remove` / `install` 一定要有 `part`；`part` 與 `tool
 | kind | ref | 按下去 |
 |---|---|---|
 | look | `body` 或零件 id | 車殼切透視；是零件就選取並對準鏡頭 |
-| isolate | 子系統 id（如 `wheels`、`boost`） | 檢視工具「只看這個」 |
+| isolate | 子系統 id（如 `wheels`、`boost`） | 「更多檢視」的「只看這個」 |
 | animation | 動畫 id | 切到動畫分頁播放 |
 | procedure | 導覽 id | 開始導覽 |
 | scenario / text | — | 只顯示文字（情境任務 P6 才接） |

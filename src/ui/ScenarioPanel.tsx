@@ -119,7 +119,7 @@ export function ScenarioPanel({ data }: { data: FullData }) {
           <p>{ui('scnInstallIntro', lang)}</p>
           <p className="note">{t(scn.reassembleNote, lang)}</p>
           <p className="muted small">{fmt(ui('scnTrayLeft', lang), { n: teardown.units.length })}</p>
-          <div className="guide-actions"><button onClick={() => useAppStore.getState().setDrawer(true, 'tray')}>📦 {ui('tray', lang)}</button></div>
+          <div className="guide-actions"><button onClick={() => useAppStore.getState().setTrayOpen(true)}>📦 {ui('tray', lang)}</button></div>
         </div>
       )}
 

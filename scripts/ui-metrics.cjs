@@ -48,8 +48,8 @@ async function main() {
       await page.waitForFunction(() => window.__n20perf, null, { timeout: 120000 }); await sleep(2500)
       await page.screenshot({ path: path.join(OUT, 'mobile_1_default.png') })
       res.mobile = await page.evaluate(metrics, 40)
-      await page.tap('.more-btn'); await sleep(500); await page.screenshot({ path: path.join(OUT, 'mobile_2_menu.png') })
-      await page.tap('.more-btn'); await sleep(300)
+      await page.tap('.settings-btn'); await sleep(500); await page.screenshot({ path: path.join(OUT, 'mobile_2_menu.png') })
+      await page.tap('.settings-btn'); await sleep(300)
       await page.tap('.tools-fab').catch(() => {}); await sleep(800); await page.screenshot({ path: path.join(OUT, 'mobile_3_tools.png') })
       res.mobileToolsPanel = await page.evaluate(() => { const p = document.querySelector('.tools-panel'), v = document.querySelector('.viewport'); return p && v ? { panelH: Math.round(p.getBoundingClientRect().height), viewportH: Math.round(v.getBoundingClientRect().height) } : null })
       await ctx.close() }
