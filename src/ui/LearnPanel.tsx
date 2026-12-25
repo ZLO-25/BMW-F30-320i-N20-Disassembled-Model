@@ -4,7 +4,7 @@ import { useFullData } from './useFullData'
 import { t, ui, fmt } from '../core/i18n'
 import { triggerText } from './learnHelpers'
 import { useAppStore } from '../store/useAppStore'
-import { resolveAnim } from '../scene/animations'
+import { resolveAnim, ANIM_BY_ID } from '../scene/animations'
 import { isLevelUnlocked, emptyProgress } from '../core/progress'
 import { worldPosition } from '../core/partGraph'
 import { SUBSYSTEM_NAMES } from '../core/i18n'
@@ -158,7 +158,14 @@ function GoalButton({ data, goal }: { data: DataBundle; goal: Level['goals'][num
     } else if (goal.kind === 'isolate' && goal.ref) {
       st.isolate(goal.ref, subs); st.setToolsOpen(true); st.setBodyMode('hidden')
     } else if (goal.kind === 'animation' && goal.ref) {
-      st.setAnim(resolveAnim(goal.ref, st.variant)); st.setDrawer(true, 'anim')
+      // 動畫屬於另一種變速箱（例：自排按「踩離合器」）：先問要不要切換，不然會播一個車上沒有的零件
+      const need = ANIM_BY_ID.get(goal.ref)?.variant
+      if (need && need !== 'both' && need !== st.variant) {
+        const v = ui(need === 'manual' ? 'variantManual' : 'variantAuto', lang)
+        if (!window.confirm(fmt(ui('animVariantConfirm', lang), { v }))) return
+        st.setVariant(need)
+      }
+      st.setAnim(resolveAnim(goal.ref, useAppStore.getState().variant)); st.setDrawer(true, 'anim')
     } else if (goal.kind === 'procedure' && goal.ref) {
       st.startGuide(goal.ref)
     } else if (goal.kind === 'scenario' && goal.ref) {

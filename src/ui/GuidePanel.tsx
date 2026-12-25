@@ -26,9 +26,17 @@ export function GuidePanel({ data }: { data: FullData }) {
   const finished = proc ? guide.step >= proc.steps.length : true
   const step = proc && !finished ? proc.steps[guide.step] : null
 
+  // 導覽一開始：只要有一步的零件被車殼蓋住，就先切透視（不然鏡頭飛過去只看得到車漆）
+  useEffect(() => {
+    const st = useAppStore.getState()
+    for (const s of proc?.steps ?? []) { const p = s.part ? data.graph.byId.get(s.part) : undefined; if (p) st.revealPart(p) }
+  }, [proc, data])
+
   // 進到某一步時，鏡頭對準這一步的零件並標示它（不切分頁，導覽面板要留著）
   useEffect(() => {
     if (!step?.part) return
+    const p = data.graph.byId.get(step.part)
+    if (p) useAppStore.getState().revealPart(p)
     const w = worldPosition(data.graph, step.part)
     if (w) { focusOn(w, 0.9); useAppStore.setState({ selectedId: step.part }) }
   }, [guide.step, step?.part, data, focusOn])
