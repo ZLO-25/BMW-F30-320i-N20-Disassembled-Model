@@ -56,7 +56,7 @@ function AppBody() {
   const setLang = useAppStore(s => s.setLang)
   const bodyMode = useAppStore(s => s.bodyMode)
   const setBodyMode = useAppStore(s => s.setBodyMode)
-  const resetCamera = useAppStore(s => s.resetCamera)
+  const resetView = useAppStore(s => s.resetView)
   const drawerOpen = useAppStore(s => s.drawerOpen)
   const drawerTab = useAppStore(s => s.drawerTab)
   const setDrawer = useAppStore(s => s.setDrawer)
@@ -123,7 +123,7 @@ function AppBody() {
                 </button>
               ))}
             </div>
-            <button onClick={() => { resetCamera(); setMoreOpen(false) }} title={ui('resetCamera', lang)}>⟲ {ui('resetCamera', lang)}</button>
+            <button onClick={() => { resetView(); setMoreOpen(false) }} title={ui('resetViewHint', lang)}>⟲ {ui('resetView', lang)}</button>
             <button onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}>{lang === 'zh' ? 'EN' : '中'}</button>
             <button onClick={() => { setAboutOpen(true); setMoreOpen(false) }}>{ui('about', lang)}</button>
           </div>

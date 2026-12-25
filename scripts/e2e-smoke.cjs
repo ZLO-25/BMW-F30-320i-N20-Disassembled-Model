@@ -125,8 +125,86 @@ async function main() {
       await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.4)
       await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.3, { steps: 4 }); await page.mouse.up()
       await settle()
-      await page.click('.topbar button[title*="視角"]')
+      await page.click('.topbar button:has-text("還原畫面")')
     })
+
+    // UX1（2026-12-24 操作簡化第一階段）：教學不能被車殼擋住、做到一半不能不見。讀的是 3D 場景與介面本身，不是 store
+    {
+      // 車殼材質是不是半透明 = 現在是不是透視
+      const xray = () => page.evaluate(() => {
+        let n = 0, ghost = 0
+        window.__n20scene.getObjectByName('body.hood')?.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) { n++; if (m.transparent && m.opacity < 0.6) ghost++ } })
+        return n > 0 && ghost === n
+      })
+      const tab = () => page.$eval('.side-tabs [aria-selected=true]', e => e.id)
+      const modeOn = () => page.$eval('.seg.mode button.on', e => e.textContent)
+      const check = (label, ok) => { console.log(`  [UX1] ${label}: ${ok ? 'ok' : 'FAIL'}`); if (!ok) fails.push(`[UX1] ${label}`) }
+      if (await xray()) fails.push('[UX1] body should be solid before the test')
+
+      // 資訊卡「看這個零件」→ 自動透視；「還原畫面」→ 車殼、爆炸圖都回來
+      await page.fill('input.search', 'spark_plug_set')
+      await page.click('.tree .node.match .label')
+      await page.click('.actions button:has-text("看這個零件")'); await settle()
+      check('look at a covered part switches the body to x-ray', await xray())
+      // 被別的零件擋住的部分用橘色透出來（SelectedThrough）：數橘色像素，和關掉這一層時比
+      //（不比整張圖一不一樣：鏡頭慣性會留下不到一個像素的位移，左下角 FPS 數字也一直變）
+      const through = v => page.evaluate(v => { window.__n20scene.getObjectByName('selected_through').visible = v }, v)
+      const repaint = async () => { await page.click('.tools-panel button:has-text("簡潔格線")'); await settle(); await page.click('.tools-panel button:has-text("修車廠")'); await settle() }
+      const cb = await page.locator('canvas').first().boundingBox()
+      const orange = async () => {
+        const png = await page.screenshot({ clip: { x: cb.x + cb.width * 0.45, y: cb.y + cb.height * 0.2, width: cb.width * 0.5, height: cb.height * 0.6 } })
+        return page.evaluate(async b64 => {
+          const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode()
+          const c = document.createElement('canvas'); c.width = img.width; c.height = img.height
+          const g = c.getContext('2d'); g.drawImage(img, 0, 0)
+          const d = g.getImageData(0, 0, c.width, c.height).data
+          let n = 0
+          for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 1] + 15 && d[i + 1] > d[i + 2] + 30) n++
+          return n
+        }, png.toString('base64'))
+      }
+      await repaint(); const withLayer = await orange()
+      await through(false); await repaint(); const without = await orange(); await through(true)
+      check(`covered part shows through what is in front of it (orange pixels ${without} → ${withLayer})`, withLayer - without > 500)
+      await page.locator('.tools-panel input[type=range]').first().fill('0.8'); await settle()
+      await page.click('.topbar button:has-text("還原畫面")'); await settle()
+      check('reset view: body solid again', !(await xray()))
+      check('reset view: explode back to 0', (await page.locator('.tools-panel input[type=range]').first().inputValue()) === '0')
+
+      // 導覽：開始就透視；點 3D 零件不換頁；離開後回到「檢視」
+      await page.click('#tab-learn')
+      await page.check('.unlock-all input')
+      await page.click('.level:nth-child(4) .level-head')
+      await page.click('.procs li:has-text("火星塞") button'); await settle()
+      check('guide starts in x-ray', await xray())
+      await page.click('.guide-steps li:nth-child(2)'); await settle()
+      const box = await page.locator('canvas').first().boundingBox()
+      const sel0 = await page.evaluate(() => window.__n20frames)
+      await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.5); await settle()
+      check('clicking 3D during a guide changes the picture', (await frames()) > sel0)
+      check('clicking 3D during a guide keeps the guide open', (await tab()) === 'tab-learn' && !!(await page.$('.guide-steps')))
+      await page.click('.guide-head button.link')
+      check('clicking 3D during a guide removes nothing', !(await page.$('.side-tabs .count')))
+      check('leaving a guide returns to inspect mode', /檢視/.test(await modeOn()))
+
+      // 自排按「踩離合器」：取消 = 不動；確定 = 切手排並播放
+      await page.click('.level:nth-child(3) .level-head')
+      const goal = '.goals li:has-text("踩離合器") .goal-go'
+      let asked = ''
+      page.once('dialog', d => { asked = d.message(); d.dismiss() })
+      await page.click(goal)
+      check('manual-only animation on automatic asks first', /手排/.test(asked) && (await tab()) === 'tab-learn')
+      page.once('dialog', d => d.accept())
+      await page.click(goal); await sleep(1500)
+      check('accepting switches to manual and opens the animation', (await tab()) === 'tab-anim' && !!(await page.$('.anim-item.on:has-text("離合器")')))
+      const color = await page.$eval('.anim-item.on', e => getComputedStyle(e).color)
+      check(`selected animation is light text (${color})`, (color.match(/\d+/g) ?? []).slice(0, 3).every(v => Number(v) > 150))
+      await page.click('.anim-body button.link')
+      await page.click('#tab-learn'); await page.uncheck('.unlock-all input')
+      await page.click('.topbar button:has-text("自排")')
+      await page.click('#tab-tree'); await page.fill('input.search', '')
+      await page.click('.topbar button:has-text("還原畫面")'); await settle()
+    }
 
     // 動畫播放中：持續在畫（frames 一直增加）；停止後要停下來
     await page.click('.side-tabs button:has-text("動畫")')
