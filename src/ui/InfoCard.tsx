@@ -33,22 +33,6 @@ export function InfoCard({ data }: { data: DataBundle }) {
   return (
     <div className="card">
       <h2>{part.name.zh}<br /><small>{part.name.en}</small></h2>
-      <div className="meta">
-        <span>{ui('system', lang)}：{t(SYSTEM_NAMES[part.system], lang)}</span>
-        <span>{ui('level', lang)}：{ui(levelKey, lang)}</span>
-        <code>{part.id}</code>
-      </div>
-      {part.positionApproximate && <p className="note">{ui('positionApprox', lang)}</p>}
-      <p className={`note shape shape-${part.shape.basis}`}>
-        {ui('shapeBasis', lang)}：{ui(part.shape.basis === 'photo' ? 'shapePhoto' : part.shape.basis === 'scan' ? 'shapeScan' : part.shape.basis === 'cad' ? 'shapeCad' : 'shapeSchematic', lang)}
-        {part.shape.source && <> · <SourceLink id={part.shape.source} data={data} lang={lang} /></>}
-      </p>
-
-      <div className="actions">
-        <PartActions part={part} data={data} />
-        {carried.length > 0 && <p className="muted small">{ui('removeEffect', lang)}{carried.slice(0, 6).map(c => t(c.name, lang)).join('、')}{carried.length > 6 ? ` …(+${carried.length - 6})` : ''}</p>}
-      </div>
-
       <section className="layer universal">
         <h3>{ui('universal', lang)}</h3>
         <p>{t(part.explain.universal, lang)}</p>
@@ -57,6 +41,11 @@ export function InfoCard({ data }: { data: DataBundle }) {
         <h3>{ui('specific', lang)}</h3>
         <p>{t(part.explain.specific, lang)}</p>
       </section>
+
+      <div className="actions">
+        <PartActions part={part} data={data} />
+        {carried.length > 0 && <p className="muted small">{ui('removeEffect', lang)}{carried.slice(0, 6).map(c => t(c.name, lang)).join('、')}{carried.length > 6 ? ` …(+${carried.length - 6})` : ''}</p>}
+      </div>
 
       {part.specs.length > 0 && (
         <section>
@@ -119,6 +108,20 @@ export function InfoCard({ data }: { data: DataBundle }) {
           <ul>{part.commonIssues.map((c, i) => <li key={i}>{t(c, lang)}</li>)}</ul>
         </section>
       )}
+      {/* 這張卡怎麼來的：外形依據、位置是不是示意、零件 id。重要但不是第一個要看的，放最後 */}
+      <section className="card-basis">
+        <h3>{ui('cardBasis', lang)}</h3>
+        {part.positionApproximate && <p className="note">{ui('positionApprox', lang)}</p>}
+        <p className={`note shape shape-${part.shape.basis}`}>
+          {ui('shapeBasis', lang)}：{ui(part.shape.basis === 'photo' ? 'shapePhoto' : part.shape.basis === 'scan' ? 'shapeScan' : part.shape.basis === 'cad' ? 'shapeCad' : 'shapeSchematic', lang)}
+          {part.shape.source && <> · <SourceLink id={part.shape.source} data={data} lang={lang} /></>}
+        </p>
+        <div className="meta">
+          <span>{ui('system', lang)}：{t(SYSTEM_NAMES[part.system], lang)}</span>
+          <span>{ui('level', lang)}：{ui(levelKey, lang)}</span>
+          <code>{part.id}</code>
+        </div>
+      </section>
       <ConfidenceLegend lang={lang} />
     </div>
   )

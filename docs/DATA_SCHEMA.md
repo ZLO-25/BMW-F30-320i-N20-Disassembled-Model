@@ -171,7 +171,7 @@ validate 會檢查：`remove` / `install` 一定要有 `part`；`part` 與 `tool
 | procedure | 導覽 id | 開始導覽 |
 | scenario / text | — | 只顯示文字（情境任務 P6 才接） |
 
-`passPct`（預設 80）：這一級測驗達到此分數才解鎖下一級。validate 會檢查每級都有題目、導覽與零件 ref 存在。
+`passPct`（預設 80）：這一級測驗達到此分數算通過（不上鎖，只影響「建議從這裡」標在哪一級）。validate 會檢查每級都有題目、導覽與零件 ref 存在。
 
 ## 錯誤示範（parts 裡的 `removal.mistakes`）
 
@@ -192,7 +192,7 @@ validate 會檢查：`remove` / `install` 一定要有 `part`；`part` 與 `tool
 ```jsonc
 { "levelBest": { "1": 100 }, "completedProcedures": ["proc.spark_plugs"],
   "mistakes": [{ "partId": "str.column", "trigger": "remove_before:elec.battery", "severity": "critical", "at": 1793011241106 }],
-  "unlockAll": false }   // true = 關掉解鎖條件
+  "scenarioBest": { "scn.misfire": 100 } }   // 舊資料裡的 unlockAll 會被忽略（UX3 起不上鎖）
 ```
 
 讀寫都包 try/catch（無痕模式、空間滿了不會讓程式掛掉）。邏輯在 `src/core/progress.ts`，有測試。

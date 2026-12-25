@@ -7,6 +7,7 @@ import { useOverlayStore } from '../store/useOverlayStore'
 export function SettingsMenu() {
   const lang = useAppStore(s => s.lang)
   const setLang = useAppStore(s => s.setLang)
+  const openStart = useAppStore(s => s.openStart)
   const setAboutOpen = useAppStore(s => s.setAboutOpen)
   const stage = useAppStore(s => s.stage)
   const setStage = useAppStore(s => s.setStage)
@@ -79,6 +80,7 @@ export function SettingsMenu() {
             </div>
           </div>
           <button className={overlayOpen ? 'on' : ''} onClick={() => { setOverlayOpen(!overlayOpen); setTrayOpen(false); setOpen(false) }}>{ui('overlayOpen', lang)}</button>
+          <button onClick={() => { openStart(); setOpen(false) }}>{ui('startAgain', lang)}</button>
           <button onClick={() => { setAboutOpen(true); setOpen(false) }}>{ui('about', lang)}</button>
         </div>
       )}

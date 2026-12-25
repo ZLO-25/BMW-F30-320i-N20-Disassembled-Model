@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DataBundle } from '../core/loadData'
 import { t, ui, fmt } from '../core/i18n'
 import { useAppStore } from '../store/useAppStore'
 import { EngineRunPanel } from './EngineRunPanel'
 import { ShiftPanel } from './ShiftPanel'
+import { startAnim } from './startAnim'
 import { animationsFor, resolveAnim, ANIM_BY_ID, GEARS, MANUAL_RATIOS, MANUAL_RATIOS_NOTE, AUTO_RATIOS, AUTO_ELEMENTS } from '../scene/animations'
 
 /** 側欄「動畫」分頁：選動畫、拉滑桿或選檔位，下面顯示現在這一段在做什麼 */
@@ -19,10 +20,10 @@ export function AnimPanel({ data }: { data: DataBundle }) {
   const setPlaying = useAppStore(s => s.setAnimPlaying)
   const gear = useAppStore(s => s.gear)
   const setGear = useAppStore(s => s.setGear)
-  const focusOn = useAppStore(s => s.focusOn)
   const setCompareOpen = useAppStore(s => s.setCompareOpen)
   const removedIds = useAppStore(s => s.removedIds)
   const installAll = useAppStore(s => s.installAll)
+  const [choosing, setChoosing] = useState(false)
   // 手排的「各檔位動力路徑」已併進換檔台：舊選擇自動換過去
   useEffect(() => { if (variant && anim && resolveAnim(anim, variant) !== anim) setAnim(resolveAnim(anim, variant)) }, [variant, anim, setAnim])
   if (!variant) return null
@@ -33,37 +34,30 @@ export function AnimPanel({ data }: { data: DataBundle }) {
   // 動畫用到的零件如果已經拆下，動畫會缺角：提醒並提供一鍵裝回
   const missing = def ? def.parts.filter(p => removedIds.has(p)) : []
 
-  const pick = (id: string | null) => {
-    setAnim(id)
-    if (!id) return
-    const d = ANIM_BY_ID.get(id)!
-    // 鏡頭對準這個動畫的第一個零件（用它在車上的世界座標）
-    const first = d.parts.map(p => data.graph.byId.get(p)).find(Boolean)
-    if (first) {
-      let x = first.position.x, y = first.position.y, z = first.position.z
-      let cur = first.parent ? data.graph.byId.get(first.parent) : undefined
-      while (cur) { x += cur.position.x; y += cur.position.y; z += cur.position.z; cur = cur.parent ? data.graph.byId.get(cur.parent) : undefined }
-      focusOn([x, y, z], d.id === 'power_path' ? 1.3 : d.id === 'engine_running' ? 0.95 : d.id === 'manual_shift' ? 0.9 : 0.75)
-      // 只標示零件、不切到資訊頁（切頁會把動畫面板藏起來）
-      useAppStore.setState({ selectedId: first.id })
-    }
-  }
+  const pick = (id: string | null) => { setChoosing(false); startAnim(data, id) }
 
   const ratios = variant === 'manual' ? MANUAL_RATIOS : AUTO_RATIOS
+  const about = def && <><p>{t(def.desc, lang)}</p><p className="muted small">{ui('animFocusHint', lang)}</p></>
   return (
     <div className="anim">
-      <div className="anim-list">
-        {list.map(a => (
-          <button key={a.id} className={`anim-item ${anim === a.id ? 'on' : ''}`} onClick={() => pick(anim === a.id ? null : a.id)}>
+      {/* 選好動畫後清單收成一行，控制項才會在最上面；按名稱再打開 */}
+      {def && (
+        <div className="anim-now">
+          <button className="anim-item on" aria-expanded={choosing} onClick={() => setChoosing(c => !c)}><strong>{t(def.title, lang)}</strong> <span className="muted small">{ui('animChange', lang)} {choosing ? '▴' : '▾'}</span></button>
+          <button className="anim-close" onClick={() => pick(null)}>■ {ui('animNone', lang)}</button>
+        </div>
+      )}
+      {(!def || choosing) && <div className="anim-list">
+        {list.filter(a => a !== def).map(a => (
+          <button key={a.id} className="anim-item" onClick={() => pick(a.id)}>
             <strong>{t(a.title, lang)}</strong>
           </button>
         ))}
         <button className="anim-item cmp-btn" onClick={() => setCompareOpen(true)}>⇄ {ui('compare', lang)}</button>
-      </div>
+      </div>}
       {def && (
         <div className="anim-body">
-          <p>{t(def.desc, lang)}</p>
-          <p className="muted small">{ui('animFocusHint', lang)}</p>
+          {(def.control === 'slider' || def.control === 'gear') && about}
           {missing.length > 0 && <p className="anim-missing">⚠ {fmt(ui('animMissing', lang), { n: missing.length })} <button onClick={() => installAll(data.graph)}>⤺ {ui('installAll', lang)}</button></p>}
           {def.control === 'slider' && (
             <>
@@ -79,8 +73,8 @@ export function AnimPanel({ data }: { data: DataBundle }) {
               )}
             </>
           )}
-          {def.control === 'rpm' && <EngineRunPanel />}
-          {def.control === 'shift' && <ShiftPanel />}
+          {def.control === 'rpm' && <><EngineRunPanel />{about}</>}
+          {def.control === 'shift' && <><ShiftPanel /><details className="fold"><summary>{ui('animAbout', lang)}</summary>{about}</details></>}
           {def.control === 'gear' && (
             <>
               <div className="gear-row">
@@ -94,7 +88,6 @@ export function AnimPanel({ data }: { data: DataBundle }) {
               <p className="muted small">{variant === 'manual' ? t(MANUAL_RATIOS_NOTE, lang) : ui('ratioSourceAuto', lang)}</p>
             </>
           )}
-          <button className="link" onClick={() => pick(null)}>■ {ui('animNone', lang)}</button>
         </div>
       )}
     </div>

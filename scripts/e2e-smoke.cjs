@@ -97,6 +97,7 @@ async function main() {
     const setting = async (pg, sel) => { if (!(await pg.$('.settings-panel'))) await pg.click('.settings-btn'); await pg.click(`.settings-panel ${sel}`) }
     // 換變速箱：頂列「自排 ▾」→ 選卡片
     const gearbox = async (name) => { await page.click('.variant-btn'); await page.click(`.variant-card:has-text("${name}")`) }
+    if ((await page.$$('.start-menu [data-start]')).length !== 3) fails.push('[UX3] first visit: start menu with three choices is missing')
     await page.click('.tools-fab')
     await act('orbit drag', async () => {
       const box = await page.locator('canvas').first().boundingBox()
@@ -168,7 +169,7 @@ async function main() {
 
       // 導覽：開始就透視；點 3D 零件不換頁；離開後點 3D 也不會拆東西
       await page.click('#tab-learn')
-      await page.check('.unlock-all input')
+      // UX3：等級不上鎖，全新的瀏覽器直接點 Lv4 就能開始導覽
       await page.click('.level:nth-child(4) .level-head')
       await page.click('.procs li:has-text("火星塞") button'); await settle()
       check('guide starts in x-ray', await xray())
@@ -198,8 +199,8 @@ async function main() {
       check('accepting switches to manual and opens the animation', (await tab()) === 'tab-anim' && !!(await page.$('.anim-item.on:has-text("離合器")')))
       const color = await page.$eval('.anim-item.on', e => getComputedStyle(e).color)
       check(`selected animation is light text (${color})`, (color.match(/\d+/g) ?? []).slice(0, 3).every(v => Number(v) > 150))
-      await page.click('.anim-body button.link')
-      await page.click('#tab-learn'); await page.uncheck('.unlock-all input')
+      await page.click('.anim-close')
+      await page.click('#tab-learn')
       await gearbox('自排')
       await page.click('#tab-parts'); await page.fill('input.search', '')
       await page.click('.reset-view'); await settle()
@@ -226,7 +227,7 @@ async function main() {
     else if (!fx0.visible) fails.push('[F] combustion_fx is hidden while the engine is running')
     const fxShotA = await shot(); await sleep(2500); const fxShotB = await shot()
     if (fxShotA.equals(fxShotB)) fails.push('[F] engine running: canvas did not change')
-    await page.click('.anim-body button.link')
+    await page.click('.anim-close')
     if (!(await settle())) fails.push('[E1] still rendering after animation stopped')
     const fx1 = await fxInfo()
     if (fx1) fails.push('[F] combustion_fx still in the scene after the animation was closed')
@@ -239,12 +240,13 @@ async function main() {
     await page.click('.anim-list .anim-item:has-text("手排換檔台")')
     await sleep(1500)
     const sleeves = () => page.evaluate(() => { const o = []; window.__n20scene.traverse(n => { if (n.name === 'sleeve') o.push(n.position.x) }); return o })
+    if (!(await page.evaluate(() => { const y = s => document.querySelector(s).getBoundingClientRect(); return y('.pedals').bottom <= y('.shift-panel .rpm-row').top && y('.gate').bottom <= y('.shift-panel .rpm-row').top }))) fails.push('[UX3] shift bench: gears and pedals should come before the readouts')
     await page.click('.shift-panel .gate-btn:text-is("1")')
     let moved = false
     for (let i = 0; i < 90 && !moved; i++) { await sleep(1000); moved = (await sleeves()).some(x => Math.abs(x) > 0.005) }
     console.log('shift bench: sleeve moved after selecting 1st:', moved)
     if (!moved) fails.push('[G] manual shift bench: no sleeve moved after selecting 1st gear')
-    await page.click('.anim-body button.link')
+    await page.click('.anim-close')
     await sleep(1500)
     const back = await sleeves()
     if (back.length === 0 || back.some(x => x !== 0)) fails.push(`[G] sleeves not back at 0 after closing the animation: ${back}`)
@@ -271,8 +273,9 @@ async function main() {
     // UX2（2026-12-25 操作簡化第二階段）：四個分頁、頂列四顆按鈕、點 3D 只選取、畫面上就能拆下與裝回
     {
       const check = (label, ok) => { console.log(`  [UX2] ${label}: ${ok ? 'ok' : 'FAIL'}`); if (!ok) fails.push(`[UX2] ${label}`) }
-      if (await page.$('.tools-panel')) await page.click('.tools-fab')   // 「更多檢視」開著時引導會讓位
-      check('first-use guide does not cover the bar', await page.evaluate(() => { const b = document.querySelector('.selected-bar button.primary').getBoundingClientRect(); return !!document.querySelector('.onboard') && !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('.selected-bar') }))
+      if (await page.$('.tools-panel')) await page.click('.tools-fab')
+      // 新手引導曾經蓋住「拆下」：開場選單在選到零件後要自己收掉，按鈕上面不能有東西
+      check('nothing covers the remove button', await page.evaluate(() => { const b = document.querySelector('.selected-bar button.primary').getBoundingClientRect(); return !document.querySelector('.start-menu') && !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('.selected-bar') }))
       check('four tabs', (await page.$$('.side-tabs [role=tab]')).length === 4)
       check('four buttons on the top bar', (await page.$$('.topbar-actions button')).length === 4)
       await page.click('.tray-fab')
@@ -300,6 +303,26 @@ async function main() {
       // 設定：Esc 收起
       await page.click('.settings-btn'); await page.keyboard.press('Escape')
       check('Esc closes settings', !(await page.$('.settings-panel')))
+    }
+
+    // UX3（2026-12-25 操作簡化第三階段）：開場三選一、等級不上鎖、選好動畫後清單收起
+    {
+      const check = (label, ok) => { console.log(`  [UX3] ${label}: ${ok ? 'ok' : 'FAIL'}`); if (!ok) fails.push(`[UX3] ${label}`) }
+      const tab = () => page.$eval('.side-tabs [aria-selected=true]', e => e.id)
+      const start = async id => { await setting(page, 'button:has-text("開場選單")'); await page.click(`.start-menu [data-start=${id}]`) }
+      await start('learn')
+      check('"learn by doing" opens the learning tab', (await tab()) === 'tab-learn')
+      await page.waitForSelector('.level')
+      check('no level is locked', !(await page.textContent('.levels')).includes('🔒') && (await page.$$('.level-head[disabled]')).length === 0)
+      check('exactly one level is suggested next', (await page.$$('.level-next')).length === 1)
+      await start('parts'); await settle()
+      check('"know the parts" shows the parts tab in x-ray', (await tab()) === 'tab-parts' && (await page.textContent('.view-bar .seg button.on')).includes('透視'))
+      await start('anim'); await sleep(1500)
+      check('"see it move" starts the engine', (await tab()) === 'tab-anim' && !!(await page.$('.anim-item.on:has-text("引擎運轉")')) && (await page.textContent('.engine-run button')).includes('熄火'))
+      check('start menu is gone after choosing', !(await page.$('.start-menu')))
+      check('animation list folds away after choosing', !(await page.$('.anim-list')))
+      await page.click('.anim-now .anim-item'); check('animation list can be reopened', await page.isVisible('.anim-list'))
+      await page.click('.anim-close'); await settle()
     }
 
     // E2：畫質第 3 級（後處理 + 半解析度 AO + 2x 取樣）也要能按需渲染；設定裡的畫質切換要生效（含重建畫布）

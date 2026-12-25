@@ -1,8 +1,8 @@
 import type { DataBundle } from '../core/loadData'
 import { ui } from '../core/i18n'
 import { useAppStore } from '../store/useAppStore'
-import { Onboarding } from './Onboarding'
 import { SelectedBar } from './SelectedBar'
+import { StartMenu } from './StartMenu'
 import { ViewTools } from './ViewTools'
 
 /**
@@ -20,8 +20,8 @@ export function ViewBar({ data }: { data: DataBundle }) {
   const setOpen = useAppStore(s => s.setToolsOpen)
   return (
     <div className="view-dock">
-      {/* 引導和其他東西排在同一欄，才不會蓋住「拆下」 */}
-      {open ? <ViewTools data={data} /> : <Onboarding />}
+      {/* 開場選單和其他東西排在同一欄，才不會蓋住「拆下」 */}
+      {open ? <ViewTools data={data} /> : <StartMenu data={data} />}
       <SelectedBar data={data} />
       <div className="view-bar">
         <div className="seg" role="group" aria-label={ui('body', lang)}>
