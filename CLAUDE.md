@@ -91,7 +91,7 @@ docs/            PLAN、DATA_SCHEMA、MODEL_SOURCES
 
 ## P5 之後
 - 教學資料：`data/procedures/*.json`（導覽）、`data/quizzes/*.json`（題目）、`data/levels.json`（學習路徑）；格式在 DATA_SCHEMA「P5 定稿」各節，`npm run validate` 會檢查引用。
-- 學習進度邏輯在 `src/core/progress.ts`（純邏輯，有測試）：解鎖、計分、錯誤觸發 `mistakesFor`。介面只呼叫它，不要在元件裡算分。
+- 學習進度邏輯在 `src/core/progress.ts`（純邏輯，有測試）：建議順序 `suggestedLevel`、計分、錯誤觸發 `mistakesFor`。介面只呼叫它，不要在元件裡算分。
 - 錯誤示範寫在零件的 `removal.mistakes`，trigger 只有 `remove_without_tool:<tool>` 與 `remove_before:<part>` 兩種；加新零件有危險操作時順手寫。
 - `tryRemove(g, id, { skipMistakes })`：導覽與「故意做錯」會跳過錯誤檢查；一般點拆下不要跳過。
 - 側欄分頁「學習」= `LearnPanel`，裡面依狀態切成等級清單 / `GuidePanel` / `QuizPanel`；錯誤示範是 `MistakeModal`。
@@ -173,7 +173,7 @@ docs/            PLAN、DATA_SCHEMA、MODEL_SOURCES
 - **載入**：`index.html` 只有一個純文字載入畫面（沒有進度條、沒有分階段），第一格畫出來就收（`FirstFrame`），最久 6 秒保險收掉。**不要再加進度條或 compileAsync 閘門**（ZL 2026-11-14 覺得更糟）。`PostFX.tsx` 與教學資料（`core/learnData.ts`，用 `loadLearnData()` / `useFullData()`）是動態載入，**不要從首包會用到的檔案直接 import 它們**。vite 的 `postfx` chunk 只能單向依賴 vendor / three；改分包後一定跑 `npm run e2e`。
 - 射線：每個夠大的 mesh 建 BVH（three-mesh-bvh，`ModelResolver.tsx`，`?bvh=0` 可關），拖曳超過 4 px 時 `DragGuard` 暫停偵測；`disposeObject()` 會一併 `disposeBoundsTree()`。
 - 量測：`?bench=1`（一鍵跑分，結果可複製）、`?stats=1`、`npm run perf`（headless，輸出 docs/perf/latest.json）、`npm run ui`（版面與按鈕大小，輸出 docs/e5/）。改效能相關的東西前後都跑一次，數字寫進報告。
-- 介面：手機按鈕最小 44 px、桌機 24 px（`styles.css`）；側欄分頁是 `role=tablist`，左右鍵切換；預設視角依畫面長寬比算（`defaultView()`），資訊卡有「看這個零件」；第一次使用引導存 `n20.onboard.v1`。
+- 介面：手機按鈕最小 44 px、桌機 24 px（`styles.css`）；側欄分頁是 `role=tablist`，左右鍵切換；預設視角依畫面長寬比算（`defaultView()`），資訊卡有「看這個零件」。
 - low 畫質的輪圈、碟盤用 16 邊（`chassisParts.ts` 的 `roundZ`）。
 
 ## R6-B 之後（實車照片疊圖，2026-11-12）
@@ -313,3 +313,9 @@ CAR=f32 build_bay.py┘
 - 頂列維持四顆按鈕（變速箱、復原、重做、設定），e2e 會檢查數量；不要再往頂列加。
 - **3D 畫面左上角保留給車款與車色選擇（`CarPicker`）**，不要放別的東西。
 - `.view-dock` 容器是 `pointer-events: none`，裡面的子元素才接滑鼠；新增浮在畫面上的東西照做，不然會擋住轉畫面。
+
+## UX3 之後（操作簡化第三階段，2026-12-25，見 docs/UX3_REPORT.md）
+- 開場選單 `StartMenu.tsx`（三選一，看過存 localStorage `n20.start.v1`，`openStart()` 可再打開）；選到零件就自己收掉。
+- **學習等級不上鎖**，只有建議順序；不要再加「考過才能做」的條件。
+- 選動畫一律走 `startAnim(data, id)`（`src/ui/startAnim.ts`，含鏡頭與標示零件）。動畫面板的順序：控制項 → 狀態 → 說明；長說明放 `<details className="fold">`。
+- 資訊卡順序：它在做什麼 → 拆下 → 規格與拆裝 → 這張卡的依據（外形、位置示意、id）。「待查證」標示不能收進摺疊區。

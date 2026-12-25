@@ -13,13 +13,11 @@ export interface Progress {
   completedProcedures: string[]
   /** 錯誤示範紀錄（最新在後面，最多留 50 筆） */
   mistakes: MistakeRecord[]
-  /** 設定：關掉解鎖條件（PLAN：可在設定中關閉） */
-  unlockAll: boolean
   /** P6：每個故障情境最好的成績（百分比） */
   scenarioBest: Record<string, number>
 }
 
-export const emptyProgress = (): Progress => ({ levelBest: {}, completedProcedures: [], mistakes: [], unlockAll: false, scenarioBest: {} })
+export const emptyProgress = (): Progress => ({ levelBest: {}, completedProcedures: [], mistakes: [], scenarioBest: {} })
 
 const KEY = 'n20.progress.v1'
 
@@ -36,12 +34,9 @@ export function saveProgress(p: Progress): boolean {
   try { localStorage.setItem(KEY, JSON.stringify(p)); return true } catch { return false }
 }
 
-/** Lv1 永遠開著；LvN 要上一級達到 passPct，或設定關掉解鎖條件 */
-export function isLevelUnlocked(level: number, levels: Level[], p: Progress): boolean {
-  if (level <= 1 || p.unlockAll) return true
-  const prev = levels.find(l => l.id === level - 1)
-  if (!prev) return false
-  return (p.levelBest[prev.id] ?? 0) >= prev.passPct
+/** 建議接著做哪一級：第一個還沒通過的。只是建議，每一級隨時都能做（UX3）；全部通過 = null */
+export function suggestedLevel(levels: Level[], p: Progress): number | null {
+  return [...levels].sort((a, b) => a.id - b.id).find(l => (p.levelBest[l.id] ?? 0) < l.passPct)?.id ?? null
 }
 
 /** 記成績：只在比之前好的時候更新 */

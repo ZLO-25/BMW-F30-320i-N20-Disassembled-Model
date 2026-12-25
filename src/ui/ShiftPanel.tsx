@@ -126,26 +126,21 @@ export function ShiftPanel() {
   }
   return (
     <div className="shift-panel" tabIndex={0} onKeyDown={onKeyDown} onKeyUp={onKeyUp} onBlur={() => { setClutch(false); setBrake(false) }}>
-      <h4 className="shift-title">{ui('shiftBenchTitle', lang)}</h4>
-      <Bar label={ui('shiftEngine', lang)} rpm={st.engineRpm} />
-      <Bar label={ui('shiftInput', lang)} rpm={st.inputRpm} />
-      <Bar label={ui('shiftOutput', lang)} rpm={st.outRpm} />
-      <p className="muted small">{ui('shiftRedline', lang)} {REDLINE.toLocaleString()} rpm</p>
-      <p><strong>{shown === 'N' ? ui('shiftNowN', lang) : shown === 'R' ? ui('shiftNowR', lang) : fmt(ui('shiftNow', lang), { g: shown })}</strong>
+      {/* 要按的在最上面：檔位和踏板並排，手機抽屜不用捲就按得到 */}
+      <p className="shift-now"><strong>{shown === 'N' ? ui('shiftNowN', lang) : shown === 'R' ? ui('shiftNowR', lang) : fmt(ui('shiftNow', lang), { g: shown })}</strong>
         {ratio !== null && <span className="muted small"> · {fmt(ui('shiftRatioNow', lang), { r: Math.abs(ratio).toFixed(3) })}</span>}</p>
-
-      <div className="gate" role="group" aria-label={ui('shiftPickGear', lang)}>
-        {GATE_TOP.map(g => gateBtn(g))}
-        <button className={`gate-n ${shown === 'N' ? 'on' : ''}`} onClick={() => pick('N')}>{ui('shiftGateN', lang)}</button>
-        {GATE_BOTTOM.map((g, i) => g ? gateBtn(g) : <span key={i} />)}
+      <div className="shift-controls">
+        <div className="gate" role="group" aria-label={ui('shiftPickGear', lang)}>
+          {GATE_TOP.map(g => gateBtn(g))}
+          <button className={`gate-n ${shown === 'N' ? 'on' : ''}`} onClick={() => pick('N')}>{ui('shiftGateN', lang)}</button>
+          {GATE_BOTTOM.map((g, i) => g ? gateBtn(g) : <span key={i} />)}
+        </div>
+        <div className="pedals">
+          <button className={`pedal ${clutchHeld ? 'on' : ''}`} {...hold(setClutch)}>{ui('shiftClutch', lang)}<small>{ui('shiftHold', lang)}</small></button>
+          <button className={`pedal ${brakeHeld ? 'on' : ''}`} {...hold(setBrake)}>{ui('shiftBrake', lang)}<small>{ui('shiftHold', lang)}</small></button>
+        </div>
       </div>
-
-      <PowerPath st={st} shown={shown} ratio={ratio} lang={lang} />
-
-      <div className="pedals">
-        <button className={`pedal ${clutchHeld ? 'on' : ''}`} {...hold(setClutch)}>{ui('shiftClutch', lang)}</button>
-        <button className={`pedal ${brakeHeld ? 'on' : ''}`} {...hold(setBrake)}>{ui('shiftBrake', lang)}</button>
-      </div>
+      {msg && <p className="anim-missing" role="alert">⚠ {ui(msg, lang)}</p>}
       <div className="anim-ctrl">
         <span>{ui('shiftThrottle', lang)}</span>
         <input type="range" min={0} max={1} step={0.01} value={throttle} onChange={e => setT(Number(e.target.value))} aria-label={ui('shiftThrottle', lang)} />
@@ -156,18 +151,30 @@ export function ShiftPanel() {
         <label><input type="checkbox" checked={sound} onChange={e => setSound(e.target.checked)} /> {ui('shiftSound', lang)}</label>
       </div>
 
+      <Bar label={ui('shiftEngine', lang)} rpm={st.engineRpm} />
+      <Bar label={ui('shiftInput', lang)} rpm={st.inputRpm} />
+      <Bar label={ui('shiftOutput', lang)} rpm={st.outRpm} />
+      <p className="muted small">{ui('shiftRedline', lang)} {REDLINE.toLocaleString()} rpm</p>
+
       <p className="muted small">{ui('shiftNow2', lang)}</p>
       <ol className="phases shift-steps">
         {STEPS.map(k => <li key={k} className={k === key ? 'on' : ''}>{ui(('shiftStep_' + k) as UiKey, lang)}</li>)}
       </ol>
       {!STEPS.includes(key) && <p className="phase-now">{ui(('shiftStep_' + key) as UiKey, lang)}</p>}
-      <p className="muted small">{ui('shiftChallenges', lang)}（{chRef.current.done.length}/{CHALLENGES.length}）</p>
-      <ul className="shift-ch">
-        {CHALLENGES.map(c => <li key={c} className={chRef.current.done.includes(c) ? 'done' : ''}>{chRef.current.done.includes(c) ? '✅' : '⬜'} {ui(('shiftCh_' + c) as UiKey, lang)}</li>)}
-      </ul>
-      {msg && <p className="anim-missing" role="alert">⚠ {ui(msg, lang)}</p>}
-      <p className="muted small">{ui('shiftKeys', lang)}</p>
-      <p className="muted small">{ui('shiftRatioNote', lang)} {ui('shiftNoteSchematic', lang)} {ui('shiftReverseNote', lang)}</p>
+      <PowerPath st={st} shown={shown} ratio={ratio} lang={lang} />
+
+      <details className="fold">
+        <summary>{ui('shiftChallenges', lang)}（{chRef.current.done.length}/{CHALLENGES.length}）</summary>
+        <ul className="shift-ch">
+          {CHALLENGES.map(c => <li key={c} className={chRef.current.done.includes(c) ? 'done' : ''}>{chRef.current.done.includes(c) ? '✅' : '⬜'} {ui(('shiftCh_' + c) as UiKey, lang)}</li>)}
+        </ul>
+      </details>
+      <p className="muted small">{ui('shiftRatioNote', lang)}</p>
+      <details className="fold">
+        <summary>{ui('shiftNotes', lang)}</summary>
+        <p className="muted small">{ui('shiftKeys', lang)}</p>
+        <p className="muted small">{ui('shiftNoteSchematic', lang)} {ui('shiftReverseNote', lang)}</p>
+      </details>
     </div>
   )
 }

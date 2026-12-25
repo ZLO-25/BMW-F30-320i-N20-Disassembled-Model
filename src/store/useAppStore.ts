@@ -79,9 +79,11 @@ interface AppState {
   /** E5：「看這個零件」：Scene 依該零件的世界包圍盒算鏡頭位置 */
   focusPartReq: { id: string; token: number } | null
   focusPart: (id: string) => void
-  /** E5：第一次使用引導是否已看過 */
+  /** UX3：開場選單是否已看過 */
   onboarded: boolean
   setOnboarded: () => void
+  /** 「設定」裡再打開開場選單：清掉選取，不然選單會自己收起來 */
+  openStart: () => void
   selectedId: string | null
   hoveredId: string | null
   expanded: Set<string>
@@ -141,7 +143,8 @@ interface AppState {
   guide: GuideState | null
   quiz: QuizState | null
   /** 學習分頁裡目前展開的等級 */
-  learnLevel: number
+  /** 學習頁展開的等級；null = 還沒點過，展開建議的那一級；0 = 全部收合 */
+  learnLevel: number | null
   scenario: ScenarioState | null
 
   setQualityMode: (m: QualityMode) => void
@@ -209,7 +212,6 @@ interface AppState {
   finishQuiz: (pct: number) => void
   exitQuiz: () => void
   setLearnLevel: (l: number) => void
-  setUnlockAll: (on: boolean) => void
   // ── P6 ──
   startScenario: (id: string) => void
   patchScenario: (patch: Partial<ScenarioState>) => void
@@ -257,7 +259,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   setShiftSlow: (shiftSlow) => set({ shiftSlow }),
   focus: null,
   focusPartReq: null,
-  onboarded: safeGet('n20.onboard.v1') === '1',
+  onboarded: safeGet('n20.start.v1') === '1',
   selectedId: null,
   hoveredId: null,
   expanded: new Set<string>(['car.root', 'eng.assembly', 'eng.head.cylinder_head']),
@@ -298,7 +300,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   pendingMistake: null,
   guide: null,
   quiz: null,
-  learnLevel: 1,
+  learnLevel: null,
   scenario: null,
 
   setQualityMode: (mode) => {
@@ -330,7 +332,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   setGear: (gear) => set({ gear }),
   setAnimPlaying: (animPlaying) => set({ animPlaying }),
   focusPart: (id) => set((s) => ({ focusPartReq: { id, token: (s.focusPartReq?.token ?? 0) + 1 } })),
-  setOnboarded: () => { safeSet('n20.onboard.v1', '1'); set({ onboarded: true }) },
+  setOnboarded: () => { safeSet('n20.start.v1', '1'); set({ onboarded: true }) },
+  openStart: () => set({ onboarded: false, selectedId: null, toolsOpen: false }),
   focusOn: (target, dist = 1.2) => set((s) => ({ focus: { target, dist, token: (s.focus?.token ?? 0) + 1 } })),
   select: (id) => set((s) => {
     // 選到零件時，手機抽屜切到「零件」頁。導覽 / 小考 / 情境正開著時不換頁，不然做到一半的內容會不見
@@ -495,7 +498,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   finishQuiz: (pct) => { const s = get(); if (!s.quiz) return; const p = recordScore(s.progress, s.quiz.level, pct); saveProgress(p); set({ progress: p, quiz: { ...s.quiz, done: true } }) },
   exitQuiz: () => set({ quiz: null }),
   setLearnLevel: (learnLevel) => set({ learnLevel }),
-  setUnlockAll: (unlockAll) => { const p = { ...get().progress, unlockAll }; saveProgress(p); set({ progress: p }) },
 
   // ── P6 ──
   startScenario: (id) => set((s) => ({
