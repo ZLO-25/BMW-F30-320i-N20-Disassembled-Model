@@ -124,7 +124,7 @@ export function PartNode({ part, graph, detail, shadows }: Props) {
     blockedToken: s.hint && s.hint.kind === 'blocked_remove' && s.hint.ids.includes(part.id) ? s.hint.token : 0,
     bodyMode: s.bodyMode,
     sysVis: s.sysVis[part.subsystem] ?? 'show',
-    shellGhost: s.anim !== null,
+    shellGhost: s.anim !== null && part.system !== 'body',   // 車皮只聽「車殼」按鈕（開始播動畫時 store 會切成透視）
     stage: s.stage,
     postfx: s.postfx,   // E2：AO 開關改變時，透視的透明度倍率（ghostTuning）要重套
     sealed: enclosed && isSealed(s),
@@ -160,7 +160,7 @@ export function PartNode({ part, graph, detail, shadows }: Props) {
     modelHolder.current = o
     registry.set(part.id, o)
     applyHighlight(o, lookRef.current)
-    applyVisibility(o, visRef.current, ghostOpacityFor(isBody, useAppStore.getState().stage), useAppStore.getState().anim !== null)
+    applyVisibility(o, visRef.current, ghostOpacityFor(isBody, useAppStore.getState().stage), useAppStore.getState().anim !== null && !isBody)
     applyShadows(o, shadows && (!isBody || visRef.current === 'show'))
     redraw(true)   // GLB 是載入完才掛上來的，陰影圖也要補畫
   }

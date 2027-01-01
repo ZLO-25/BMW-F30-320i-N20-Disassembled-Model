@@ -235,6 +235,21 @@ async function main() {
     else if (!fx0.visible) fails.push('[F] combustion_fx is hidden while the engine is running')
     const fxShotA = await shot(); await sleep(2500); const fxShotB = await shot()
     if (fxShotA.equals(fxShotB)) fails.push('[F] engine running: canvas did not change')
+    // 2026-12-25 ZL：播過動畫、切到別的分頁再按「實體」，車殼還是透明。現在車皮只聽按鈕：
+    // 播動畫時按鈕自動切到「透視」，按「實體」就真的變回實體（動畫照播）
+    {
+      const hoodGhost = () => page.evaluate(() => {
+        let n = 0, ghost = 0
+        window.__n20scene.getObjectByName('body.hood')?.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) { n++; if (m.transparent && m.opacity < 0.6) ghost++ } })
+        return n > 0 && ghost === n
+      })
+      const pressed = () => page.$eval('.view-bar .seg button.on', e => e.textContent)
+      if (!(await hoodGhost()) || (await pressed()) !== '透視') fails.push('[body] animation running: body should be x-ray and the button should say so')
+      await page.click('#tab-parts')
+      await page.click('.view-bar button:has-text("實體")'); await sleep(800)
+      if (await hoodGhost()) fails.push('[body] animation running: choosing 實體 did not make the body solid')
+      await page.click('.side-tabs button:has-text("動畫")')
+    }
     await page.click('.anim-close')
     if (!(await settle())) fails.push('[E1] still rendering after animation stopped')
     const fx1 = await fxInfo()
