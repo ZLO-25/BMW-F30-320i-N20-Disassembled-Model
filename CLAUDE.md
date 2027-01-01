@@ -335,3 +335,4 @@ CAR=f32 build_bay.py┘
 ## 車殼按鈕 vs 動畫（2026-12-25）
 - **車皮（`system === 'body'`）只聽「車殼」按鈕**，不跟著動畫變透明；動畫只讓引擎 / 變速箱外殼（`userData.shell`）半透明。開始播動畫時 store 的 `setAnim` 會把「實體」切成「透視」（`animBodyAuto` 記住），停掉動畫再切回來；使用者自己按了按鈕就不再自動切。規則在 `core/reveal.ts` 的 `bodyForAnim`（有測試）。
 - 「還原」（`resetView`）也會停掉動畫。
+- **離開「動畫」分頁就停掉動畫**（ZL 2027-01-01）：寫在 store 的 `setDrawer`（和 `setAnim` 共用 `animPatch`，車殼照 `bodyForAnim` 恢復）。動畫播放中點 3D 零件只選取、不換到「零件」頁（`select()` 的 `busy`），不然點一下動畫就停了。

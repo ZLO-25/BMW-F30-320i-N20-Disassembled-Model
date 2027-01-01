@@ -240,6 +240,12 @@ const PAINTS_INIT = parsePaints(safeGet('n20.paint.v2'), safeGet('n20.paint.v1')
 let hintToken = 0
 const mkHint = (kind: Hint['kind'], target: string, ids: string[] = []): Hint => ({ kind, target, ids, token: ++hintToken })
 
+/** 換 / 停動畫時要一起改的欄位（車殼透視照 bodyForAnim 自動切換、放開離合器與煞車） */
+function animPatch(s: AppState, anim: string | null): Partial<AppState> {
+  const body = bodyForAnim({ anim: s.anim, bodyMode: s.bodyMode, auto: s.animBodyAuto }, anim)
+  return { anim, animT: 0, animPlaying: false, clutchHeld: false, brakeHeld: false, bodyMode: body.bodyMode, animBodyAuto: body.auto }
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   lang: (safeGet('n20.lang') as Lang) || 'zh',
   variant: (safeGet('n20.variant') as Variant) || 'auto',
@@ -332,10 +338,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   setVariantModalOpen: (variantModalOpen) => set({ variantModalOpen }),
   setCompareOpen: (compareOpen) => set({ compareOpen }),
-  setAnim: (anim) => set((s) => {
-    const body = bodyForAnim({ anim: s.anim, bodyMode: s.bodyMode, auto: s.animBodyAuto }, anim)
-    return { anim, animT: 0, animPlaying: false, clutchHeld: false, brakeHeld: false, bodyMode: body.bodyMode, animBodyAuto: body.auto }
-  }),
+  setAnim: (anim) => set((s) => animPatch(s, anim)),
   setAnimT: (animT) => set({ animT }),
   setGear: (gear) => set({ gear }),
   setAnimPlaying: (animPlaying) => set({ animPlaying }),
@@ -346,7 +349,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   select: (id) => set((s) => {
     // 選到零件時，手機抽屜切到「零件」頁。導覽 / 小考 / 情境正開著時不換頁，不然做到一半的內容會不見
     const next: Partial<AppState> = { selectedId: id }
-    const busy = s.drawerTab === 'learn' && (s.guide || s.quiz || s.scenario)
+    // 動畫播放中點零件也不換頁：換頁會停掉動畫（離開「動畫」分頁 = 停止）
+    const busy = (s.drawerTab === 'learn' && (s.guide || s.quiz || s.scenario)) || (s.drawerTab === 'anim' && s.anim !== null)
     if (id) next.partsList = false
     if (id && !busy) { next.drawerTab = 'parts'; next.drawerOpen = true }
     return next
@@ -365,7 +369,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   }),
   setSearch: (search) => set({ search }),
   setBodyMode: (bodyMode) => set({ bodyMode, animBodyAuto: false }),
-  setDrawer: (open, tab) => set((s) => ({ drawerOpen: open, drawerTab: tab ?? s.drawerTab })),
+  // 離開「動畫」分頁 = 停掉動畫（ZL 2027-01-01），車殼跟平常停動畫一樣恢復
+  setDrawer: (open, tab) => set((s) => {
+    const drawerTab = tab ?? s.drawerTab
+    const leaving = s.drawerTab === 'anim' && drawerTab !== 'anim' && s.anim !== null
+    return { drawerOpen: open, drawerTab, ...(leaving ? animPatch(s, null) : {}) }
+  }),
   setDrawerHeight: (px) => { safeSet('n20.drawerH', String(Math.round(px))); set({ drawerHeight: px }) },
   resetCamera: () => set((s) => ({ cameraResetToken: s.cameraResetToken + 1 })),
   // 「還原」= 全部回預設，播到一半的動畫也停掉（不然引擎外殼一直是半透明的）

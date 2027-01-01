@@ -236,7 +236,8 @@ async function main() {
     const fxShotA = await shot(); await sleep(2500); const fxShotB = await shot()
     if (fxShotA.equals(fxShotB)) fails.push('[F] engine running: canvas did not change')
     // 2026-12-25 ZL：播過動畫、切到別的分頁再按「實體」，車殼還是透明。現在車皮只聽按鈕：
-    // 播動畫時按鈕自動切到「透視」，按「實體」就真的變回實體（動畫照播）
+    // 播動畫時按鈕自動切到「透視」，按「實體」就真的變回實體（動畫照播）。
+    // 2027-01-01 ZL：離開「動畫」分頁就停掉動畫，車殼回到實體
     {
       const hoodGhost = () => page.evaluate(() => {
         let n = 0, ghost = 0
@@ -245,10 +246,15 @@ async function main() {
       })
       const pressed = () => page.$eval('.view-bar .seg button.on', e => e.textContent)
       if (!(await hoodGhost()) || (await pressed()) !== '透視') fails.push('[body] animation running: body should be x-ray and the button should say so')
-      await page.click('#tab-parts')
+      await page.click('#tab-parts'); await sleep(1500)
+      if (await fxInfo()) fails.push('[anim] leaving the animation tab did not stop the animation (combustion_fx still there)')
+      if ((await hoodGhost()) || (await pressed()) !== '實體') fails.push('[anim] leaving the animation tab: body should be solid again')
+      await page.click('.side-tabs button:has-text("動畫")')
+      if (await page.$('.anim-close')) fails.push('[anim] animation still selected after leaving the tab')
+      await page.click('.anim-list .anim-item >> nth=0'); await sleep(1000)
       await page.click('.view-bar button:has-text("實體")'); await sleep(800)
       if (await hoodGhost()) fails.push('[body] animation running: choosing 實體 did not make the body solid')
-      await page.click('.side-tabs button:has-text("動畫")')
+      if (!(await page.$('.anim-close'))) fails.push('[body] choosing 實體 should not stop the animation')
     }
     await page.click('.anim-close')
     if (!(await settle())) fails.push('[E1] still rendering after animation stopped')
